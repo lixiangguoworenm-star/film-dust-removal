@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>除尘复查</title>
+<style>
+  [hidden]{display:none!important}
+  :root{--bg:#17171a;--panel:#222226;--ink:#ececf0;--mute:#9a9aa5;--line:#38383f;--acc:#e08a5b;--rep:#35c3d6;--left:#ffcc33;--dmg:#ff5c5c;--bad:#c77dff;--sug:#f472d0}
+  *{box-sizing:border-box} html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+  header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+  header b{margin-right:6px} .sp{flex:1}
+  button,select{font:inherit;color:var(--ink);background:#2c2c32;border:1px solid var(--line);border-radius:7px;padding:4px 10px;cursor:pointer}
+  button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1a1a1a;font-weight:600}
+  button:focus-visible,textarea:focus-visible{outline:2px solid var(--acc)}
+  kbd{background:#33333a;border-radius:4px;padding:0 5px;font:12px ui-monospace,Menlo,monospace;color:var(--mute)}
+  #wrap{display:grid;grid-template-columns:1fr 330px;min-height:0}
+  #panes{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#000;min-height:0;position:relative}
+  #panes.single{grid-template-columns:1fr}
+  .pane{position:relative;overflow:hidden;min-height:0;background:#0c0c0e}
+  .pane canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .pane .tag{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.65);padding:2px 9px;border-radius:6px;font-weight:600;pointer-events:none;z-index:2}
+  .boost canvas.img{filter:contrast(2.6) saturate(1.3)}
+  .marking .pane{cursor:crosshair} .pane{cursor:grab} .pane.drag{cursor:grabbing}
+  aside{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+  aside h3{margin:0;padding:10px 12px 6px;font-size:14px} .hint{color:var(--mute);font-size:12.5px;padding:0 12px 8px}
+  #list{flex:1;overflow:auto;padding:0 8px 8px}
+  .item{border:1px solid var(--line);border-radius:9px;padding:7px 9px;margin:6px 0;cursor:pointer}
+  .item.sel{border-color:var(--acc)} .item .h{display:flex;gap:6px;align-items:center} .item .n{font-weight:700}
+  .item .x{margin-left:auto;padding:0 7px} .item .note{color:var(--mute);font-size:12.5px;white-space:pre-wrap;margin-top:2px}
+  .item .h button{white-space:nowrap;flex-shrink:0} .item .h .chip{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .item .res{font-size:12.5px;margin-top:3px;color:var(--ink)}
+  .chip{display:inline-block;border-radius:5px;padding:0 6px;font-size:12px;color:#111;font-weight:600}
+  .item.sg .n{color:var(--sug)} .item.sg .cf{font-size:11.5px;color:var(--mute);white-space:nowrap} .sgst{font-size:12.5px;margin-top:3px} .sgb{display:flex;gap:6px;margin-top:5px}
+  .sgb button{padding:1px 10px} .sgb button.ok{background:var(--sug);border-color:var(--sug);color:#111;font-weight:700} #sugBox{margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+  .foot{padding:10px 12px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap}
+  dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px 18px;width:min(440px,92vw)}
+  dialog::backdrop{background:rgba(0,0,0,.5)}
+  dialog h3{margin:0 0 8px} dialog label{display:block;padding:4px 0;cursor:pointer} dialog .sub{color:var(--mute);font-size:12.5px;margin-left:22px}
+  textarea{width:100%;min-height:64px;background:#1b1b1f;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;margin-top:8px}
+  .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+  #lvWrap{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;grid-template-rows:auto 1fr}#lvWrap[hidden]{display:none}
+  #lvBar{display:flex;gap:12px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}#lvFrame{width:100%;height:100%;border:0;background:var(--bg)}
+  #bPass[aria-pressed=true]{background:#3fbf7f;border-color:#3fbf7f}#bFix[aria-pressed=true]{background:var(--dmg);border-color:var(--dmg)}.item.old{opacity:.7;border-style:dashed}
+  #status{color:var(--mute);font-variant-numeric:tabular-nums;min-width:15em;text-align:right}
+  @media (max-width:900px){#wrap{grid-template-columns:1fr;grid-template-rows:1fr minmax(150px,34%)}aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <b id="title">除尘复查</b>
+  <button id="bFit" title="适合窗口 (F)">适合</button>
+  <button id="b100" title="100% 原尺寸 (1)">100%</button>
+  <button id="b200" title="200% (2)">200%</button>
+  <button id="b400" title="400% (4)">400%</button>
+  <button id="bLayout" aria-pressed="false" title="单窗格，按住 B 或点“闪烁”切换修前/修后">单窗格</button>
+  <button id="bBlink" title="按住看修前 (B)">按住看修前</button>
+  <label id="polarityLabel" hidden>看图方式 <select id="viewPolarity"><option value="original">负片原样</option><option value="positive">预览正片（仅供判断）</option></select></label>
+  <button id="bBoost" aria-pressed="false" title="加大对比，看淡白痕 (E)">增强对比</button>
+  <button id="bRep" aria-pressed="true" title="显示修补位置 (R)">修补位置</button>
+  <button id="bClean" aria-pressed="false" title="隐藏所有框和编号，只看画面 (H)">纯净看片</button>
+  <button id="bPrev" title="上一处修补 (P)">◀ 上一处</button>
+  <button id="bNext" title="下一处修补 (N)">下一处 ▶</button>
+  <button id="bMark" aria-pressed="false" title="框选标记 (M)">✎ 框选标记</button>
+  <span id="verBox" hidden><label title="左边显示哪一版">左 <select id="sL"></select></label> <label title="右边显示哪一版">右 <select id="sR"></select></label></span>
+  <label title="下一轮返工用哪一档。四档的区别点右边的 ? 看示意图">强度 <select id="sLevel"></select></label><button id="bLevel" title="每档的示意图和说明 (L)">?</button>
+  <span class="sp"></span>
+  <span id="stn" hidden><button id="bList" title="回到全部图片的列表">☰ 列表</button> <button id="bPass" aria-pressed="false" title="这张没问题 (Y)">✓ 通过</button> <button id="bFix" aria-pressed="false" title="这张要返工 (X)">✗ 需返修</button> <button id="bNextImg" title="下一张还没看的 (→)">下一张 ▶</button></span>
+  <span id="status"></span>
+</header>
+<div id="wrap">
+  <div id="panes">
+    <div class="pane" id="pL"><span class="tag" id="tagL">修前</span><canvas class="img"></canvas><canvas class="ov"></canvas></div>
+    <div class="pane" id="pR"><span class="tag" id="tagR">修后</span><canvas class="img"></canvas><canvas class="ov"></canvas></div>
+  </div>
+  <aside>
+    <div id="sugBox" hidden><h3>复核者的意见 <span id="sCnt" style="color:var(--mute);font-weight:400"></span></h3><div class="hint" id="sHint"></div><div id="sList"></div></div>
+    <div id="pageNote" class="hint" hidden style="border:1px solid #e0a020;border-radius:6px;padding:6px 8px;margin-bottom:8px;white-space:pre-wrap"></div>
+    <h3>我的标记 <span id="cnt" style="color:var(--mute);font-weight:400"></span></h3>
+    <div class="hint">滚轮缩放，拖动平移。按 <kbd>M</kbd> 后在任一侧画框，选类型、写说明。<kbd>N</kbd>/<kbd>P</kbd> 逐处看修补位置，<kbd>空格</kbd> 把当前这处修补直接加为标记。<kbd>H</kbd> 隐藏所有框，只看画面。<span id="saveHint">标记自动保存在本浏览器。</span></div>
+    <div id="list"></div>
+    <div class="foot">
+      <button id="bExport">导出返工清单 (JSON)</button>
+      <button id="bCopy">复制清单</button>
+      <button id="bClear">清空</button>
+    </div>
+  </aside>
+</div>
+<div id="lvWrap" hidden><div id="lvBar"><b>除尘强度</b><span class="hint" style="padding:0">这里选的档位只用于这一张图的下一轮返工；整批的默认档位在列表页顶部调。</span><span class="sp"></span><button id="lvClose">完成 ✓</button></div><iframe id="lvFrame" title="强度选择"></iframe></div>
+<dialog id="dlg">
+  <form method="dialog" id="frm">
+    <h3 id="dlgTitle">这一处是什么问题？</h3>
+    <div id="types"></div>
+    <textarea id="note" placeholder="说明（可不填）：例如“这根细白线还在”“补丁比周围亮一块”"></textarea>
+    <div class="row"><button value="cancel" type="button" id="dCancel">取消</button><button value="ok" id="dOk" style="background:var(--acc);border-color:var(--acc);color:#1a1a1a;font-weight:600">保存</button></div>
+  </form>
+</dialog>
+<dialog id="msg"><form method="dialog"><p id="msgT" style="margin:0;white-space:pre-wrap"></p><div class="row"><button value="no" id="msgNo">取消</button><button value="ok" id="msgOk" style="background:var(--acc);border-color:var(--acc);color:#1a1a1a;font-weight:600">确定</button></div></form></dialog>
+<script src="meta.js"></script>
+<script>
+const M=window.META||{name:"(没有 meta.js)",width:1000,height:1000,tile:512,levels:1,regions:[]};
+const TYPES=[
+ {k:"leftover_dust",t:"leftover",name:"残留：灰尘点没去掉",sub:"白点、成簇的小点还在",c:"--left"},
+ {k:"leftover_line",t:"leftover",name:"残留：划痕/毛发没去掉",sub:"细白线、弯曲的纤维还在，或只去了一半",c:"--left"},
+ {k:"leftover_soft",t:"leftover",name:"残留：柔和白痕没去掉",sub:"边界模糊的浅白斑，增强对比下明显",c:"--left"},
+ {k:"bad_repair",t:"damage",name:"修补效果不满意",sub:"接缝、色带、发平、偏亮/偏暗一块、纹理不自然",c:"--bad"},
+ {k:"broken_structure",t:"damage",name:"结构被修坏",sub:"线断了、边缘被抹、方向不对",c:"--bad"},
+ {k:"false_removal",t:"damage",name:"误伤：这是真实细节，请恢复",sub:"灯、高光、水珠、桅杆等被当成灰尘去掉了",c:"--dmg"},
+ {k:"revert_prev",t:"damage",name:"这一处上一轮更好，请退回",sub:"返工后反而不如之前：把这一块退回到上一轮的样子（左右下拉框可调出每一轮来比）",c:"--bad"},
+ {k:"other",t:"leftover",name:"其他",sub:"在说明里写清楚。执行者会看你的说明亲手处理，不会自动修这一块",c:"--left"}
+];
+const KEY="dust-review:"+M.name+":"+M.width+"x"+M.height;
+let marks=[]; try{marks=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){}
+// station mode: when this page is served by review_station.py, marks and the pass/fix verdict are stored on disk for the agent
+let API=location.protocol.startsWith("http")?"../../api/":null, verdict=null, order=[], stState=null;
+let sugs=[], ssel=-1, rmode="ask", rvName="";      // the reviewer's suggestions for this image (station mode)
+const escH=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const active=()=>marks.filter(m=>!m.old);
+async function post(p,b){try{const r=await fetch(API+p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}); return await r.json()}catch(e){document.getElementById("saveHint").textContent="⚠ 没连上复查服务，标记暂存在本浏览器。"; return null}}
+const wire=()=>marks.map(m=>Object.assign({},m,{category_name:(TYPES.find(t=>t.k===m.category)||{}).name||""}));
+const myBuilt=()=>(((stState||{}).batch||{}).images||[]).find(i=>i.name===M.name)?.built||null;   // the version this page shows
+function push(){if(API) post("image",{name:M.name,verdict,marks:wire(),built:myBuilt()})}
+const $=id=>document.getElementById(id), css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function ask2(t,ok="确定",no="取消"){return new Promise(res=>{const d=$("msg"); $("msgT").textContent=t; $("msgOk").textContent=ok; $("msgNo").hidden=!no; if(no) $("msgNo").textContent=no; d.returnValue=""; d.onclose=()=>res(d.returnValue==="ok"); d.showModal(); $("msgOk").focus()})}
+const tell2=t=>ask2(t,"知道了",null);
+const panes=[{el:$("pL"),k:"b"},{el:$("pR"),k:"a"}]; panes.forEach(p=>{p.img=p.el.querySelector(".img");p.ov=p.el.querySelector(".ov")});
+let kL="b", kR="a", VERS=[];
+function verName(k){if(!VERS.length) return k==="b"?"修前":"修后"; if(k==="b") return "原图"; if(k==="a") return "第 "+(VERS.length+1)+" 轮（最新）"; return (VERS.find(v=>v.k===k)||{label:k}).label}
+let view={cx:M.width/2,cy:M.height/2,s:1}, single=false, blink=false, boost=false, showRep=true, clean=false, marking=false, cur=-1, sel=-1, draft=null;
+$("title").textContent="除尘复查 · "+M.name; document.title="除尘复查 · "+M.name;
+const cache=new Map();
+$("polarityLabel").hidden=!M.negative;
+$("viewPolarity").onchange=()=>draw();
+function tile(k,l,x,y){if(M.negative&&$("viewPolarity").value==="positive") k="pos_"+k;const id=k+"/"+l+"/"+x+"_"+y; let t=cache.get(id); if(!t){t=new Image(); t.ok=false; t.onload=()=>{t.ok=true; draw()}; t.src="t/"+id+".jpg"+((k==="a"||k==="b")&&M.built?"?"+M.built:""); cache.set(id,t); if(cache.size>900){const f=cache.keys().next().value; cache.delete(f)}} return t}
+function size(){panes.forEach(p=>{const r=p.el.getBoundingClientRect(), d=devicePixelRatio||1; for(const c of [p.img,p.ov]){c.width=Math.max(1,Math.round(r.width*d)); c.height=Math.max(1,Math.round(r.height*d))} p.w=r.width; p.h=r.height; p.d=d}); draw()}
+// EXIF 方向：像素按存储方向保存（证明坐标不变），这里只在显示时旋转/镜像。所有坐标仍是存储坐标。
+const OR=M.orientation||1, SW=OR>=5?M.height:M.width, SH=OR>=5?M.width:M.height;
+const AF={1:[1,0,0,1,0,0],2:[-1,0,0,1,M.width,0],3:[-1,0,0,-1,M.width,M.height],4:[1,0,0,-1,0,M.height],5:[0,1,1,0,0,0],6:[0,1,-1,0,M.height,0],7:[0,-1,-1,0,M.height,M.width],8:[0,-1,1,0,0,M.width]}[OR]||[1,0,0,1,0,0];
+const fwd=(x,y)=>[AF[0]*x+AF[2]*y+AF[4],AF[1]*x+AF[3]*y+AF[5]];
+const inv=(u,v)=>{const [a,b,c,d,e,f]=AF, det=a*d-b*c; return [(d*(u-e)-c*(v-f))/det,(-b*(u-e)+a*(v-f))/det]};
+function fit(){const p=panes[single?1:0]; view.s=Math.min(p.w/SW,p.h/SH)*0.98; view.cx=M.width/2; view.cy=M.height/2; draw()}
+function clampView(){view.s=Math.min(8,Math.max(0.01,view.s)); view.cx=Math.min(M.width,Math.max(0,view.cx)); view.cy=Math.min(M.height,Math.max(0,view.cy))}
+const toScr=(p,x,y)=>{const [u,v]=fwd(x,y),[uc,vc]=fwd(view.cx,view.cy); return [(u-uc)*view.s+p.w/2,(v-vc)*view.s+p.h/2]}, toImg=(p,sx,sy)=>{const [uc,vc]=fwd(view.cx,view.cy); return inv((sx-p.w/2)/view.s+uc,(sy-p.h/2)/view.s+vc)};
+const rectScr=(p,x,y,w,h)=>{const [ax,ay]=toScr(p,x,y),[bx,by]=toScr(p,x+w,y+h); return [Math.min(ax,bx),Math.min(ay,by),Math.abs(bx-ax),Math.abs(by-ay)]};
+function moveCenter(cx,cy,dx,dy){const [u,v]=fwd(cx,cy); [view.cx,view.cy]=inv(u-dx/view.s,v-dy/view.s)}
+function drawPane(p,k){
+  const g=p.img.getContext("2d"); g.setTransform(p.d,0,0,p.d,0,0); g.fillStyle="#0c0c0e"; g.fillRect(0,0,p.w,p.h); g.imageSmoothingEnabled=view.s<1;
+  let l=Math.max(0,Math.min(M.levels-1,Math.floor(Math.log2(1/view.s)+0.001))); if(view.s>=1) l=0;
+  for(let ll=M.levels-1; ll>=l; ll--){            // coarse first so something is always on screen
+    if(ll!==l && ll!==M.levels-1 && ll!==l+1) continue;
+    const f=2**ll, T=M.tile*f, C=[toImg(p,0,0),toImg(p,p.w,0),toImg(p,0,p.h),toImg(p,p.w,p.h)], x0=Math.min(...C.map(c=>c[0])), y0=Math.min(...C.map(c=>c[1])), x1=Math.max(...C.map(c=>c[0])), y1=Math.max(...C.map(c=>c[1]));
+    const [uc,vc]=fwd(view.cx,view.cy), zs=p.d*view.s; g.setTransform(zs*AF[0],zs*AF[1],zs*AF[2],zs*AF[3],p.d*(view.s*(AF[4]-uc)+p.w/2),p.d*(view.s*(AF[5]-vc)+p.h/2));   // zs, not k: k is this pane's version key and tile(k,...) below needs it
+    const lw=Math.ceil(M.width/f), lh=Math.ceil(M.height/f);
+    for(let ty=Math.max(0,Math.floor(y0/T)); ty<=Math.min(Math.ceil(lh/M.tile)-1,Math.floor(y1/T)); ty++)
+      for(let tx=Math.max(0,Math.floor(x0/T)); tx<=Math.min(Math.ceil(lw/M.tile)-1,Math.floor(x1/T)); tx++){
+        const t=tile(k,ll,tx,ty); if(!t.ok) continue; g.drawImage(t,tx*T,ty*T,t.naturalWidth*f+0.5/view.s,t.naturalHeight*f+0.5/view.s)}
+    g.setTransform(p.d,0,0,p.d,0,0);
+  }
+  const o=p.ov.getContext("2d"); o.setTransform(p.d,0,0,p.d,0,0); o.clearRect(0,0,p.w,p.h); if(clean&&!draft) return;
+  if(showRep){o.lineWidth=1.2; M.regions.forEach((r,i)=>{const [sx,sy,w,h]=rectScr(p,r[0],r[1],r[2],r[3]); if(sx>p.w||sy>p.h||sx+w<0||sy+h<0) return; const pad=Math.max(4,6-w/2); o.strokeStyle=css("--rep"); o.globalAlpha=i===cur?1:.55; o.lineWidth=i===cur?2.4:1.2; o.setLineDash(i===cur?[]:[4,3]); o.strokeRect(sx-pad,sy-pad,w+2*pad,h+2*pad)}); o.setLineDash([]); o.globalAlpha=1}
+  marks.forEach((m,i)=>{const [sx,sy,w,h]=rectScr(p,m.x,m.y,m.w,m.h), T=TYPES.find(t=>t.k===m.category)||TYPES[TYPES.length-1]; const col=m.old?"#a0a0a8":css(T.c); o.strokeStyle=col; o.lineWidth=i===sel?3:2; o.setLineDash(m.old?[6,4]:[]); o.strokeRect(sx,sy,w,h); o.setLineDash([]); o.fillStyle=col; o.font="700 13px sans-serif"; const s=String(i+1); o.fillRect(sx,sy-17,o.measureText(s).width+10,17); o.fillStyle="#111"; o.fillText(s,sx+5,sy-4)});
+  sugs.forEach((g,i)=>{const [sx,sy,w,h]=rectScr(p,g.x,g.y,g.w,g.h); if(sx-4>p.w||sy-20>p.h||sx+w+4<0||sy+h+4<0) return;
+    const dim=g.decision==="reject"||(g.recheck&&g.recheck.verdict==="fixed"); o.globalAlpha=dim?.4:1; o.strokeStyle=css("--sug"); o.lineWidth=i===ssel?3:1.8;
+    o.setLineDash(g.state==="open"&&!g.decision?[]:[3,3]); o.strokeRect(sx-3,sy-3,w+6,h+6); o.setLineDash([]);
+    o.font="700 12px sans-serif"; const t="复"+(i+1), tw=o.measureText(t).width+8; o.fillStyle=css("--sug"); o.fillRect(sx+w+3-tw,sy-20,tw,16); o.fillStyle="#111"; o.fillText(t,sx+w+7-tw,sy-8); o.globalAlpha=1});
+  if(draft){const [sx,sy,dw,dh]=rectScr(p,Math.min(draft.x0,draft.x1),Math.min(draft.y0,draft.y1),Math.abs(draft.x1-draft.x0),Math.abs(draft.y1-draft.y0)); o.strokeStyle="#fff"; o.setLineDash([5,4]); o.lineWidth=1.5; o.strokeRect(sx,sy,dw,dh); o.setLineDash([])}
+}
+let raf=0;
+function draw(){ if(raf) return; raf=requestAnimationFrame(()=>{raf=0; clampView();
+  if(single){drawPane(panes[1],blink?kL:kR); $("tagR").textContent=blink?verName(kL):verName(kR)} else {drawPane(panes[0],kL); drawPane(panes[1],blink?kL:kR); $("tagL").textContent=verName(kL); $("tagR").textContent=blink?verName(kL)+"（对照）":verName(kR)}
+  $("status").textContent=Math.round(view.s*100)+"%  ·  x "+Math.round(view.cx)+"  y "+Math.round(view.cy)+(M.regions.length?"  ·  修补 "+(cur+1)+"/"+M.regions.length:"")})}
+function zoomAt(p,sx,sy,f){const [ix,iy]=toImg(p,sx,sy); view.s=Math.min(8,Math.max(0.01,view.s*f)); moveCenter(ix,iy,sx-p.w/2,sy-p.h/2); draw()}
+function setScale(s){view.s=s; draw()}
+function goRegion(i){ if(!M.regions.length) return; cur=(i+M.regions.length)%M.regions.length; const r=M.regions[cur]; view.cx=r[0]+r[2]/2; view.cy=r[1]+r[3]/2; const p=panes[1]; view.s=Math.min(4,Math.max(1,Math.min(p.w/((OR>=5?r[3]:r[2])+160),p.h/((OR>=5?r[2]:r[3])+160)))); draw()}
+function save(){localStorage.setItem(KEY,JSON.stringify(marks)); if(API){if(active().length&&verdict!=="fix") verdict="fix"; push(); showVerdict()} list(); draw()}
+function list(){ $("cnt").textContent=marks.length?"（"+marks.length+"）":""; $("list").innerHTML=marks.map((m,i)=>{const T=TYPES.find(t=>t.k===m.category)||TYPES[TYPES.length-1]; return `<div class="item${i===sel?" sel":""}${m.old?" old":""}" data-i="${i}"><div class="h"><span class="n">${i+1}</span><span class="chip" style="background:${m.old?"#a0a0a8":"var("+T.c+")"}">${m.old?"上一轮 · ":""}${T.name}</span>${m.old?`<button data-still="${i}" style="margin-left:auto;padding:0 7px" title="返工后这处仍有问题，再报一次">仍有问题</button>`:""}${m.old?`<button data-del="${i}" style="padding:0 7px" title="这处已经修好，从列表里拿掉">已解决 ✓</button>`:`<button class="x" data-del="${i}" title="删除">×</button>`}</div>${(m.old||m.failed)&&m.result?`<div class="res">${m.result.replace(/</g,"&lt;")}</div>`:""}<div class="note">(${m.x}, ${m.y})  ${m.w}×${m.h}${m.note?"\n"+m.note.replace(/</g,"&lt;"):""}</div></div>`}).join("")||'<div class="hint" style="padding:8px 4px">还没有标记。</div>'}
+$("list").onclick=e=>{const s2=e.target.closest("[data-still]"); if(s2){delete marks[+s2.dataset.still].old; save(); return} const d=e.target.closest("[data-del]"); if(d){marks.splice(+d.dataset.del,1); sel=-1; save(); return} const it=e.target.closest(".item"); if(!it) return; sel=+it.dataset.i; const m=marks[sel]; view.cx=m.x+m.w/2; view.cy=m.y+m.h/2; view.s=Math.max(view.s,1); list(); draw()};
+$("list").ondblclick=e=>{const it=e.target.closest(".item"); if(it) ask(marks[+it.dataset.i],true)};
+const CONF={high:"把握高",medium:"把握中",low:"把握低"};
+function sugStatus(g){
+  if(g.recheck){const v=g.recheck.verdict; return "复核者复验："+(v==="fixed"?"✓ 已解决":v==="worse"?"✗ 返工后更差（已转成一条新意见）":"✗ 没修好（已转成一条新意见）")+(g.recheck.note?"。"+escH(g.recheck.note):"")}
+  if(g.state==="done") return "已返工："+escH(g.result||"")+"（等复核者复验）";
+  if(g.state==="manual") return "自动返工做不了，执行者手工处理中："+escH(g.result||"");
+  if(g.state==="dropped") return escH(g.result||"没有返工");
+  if(g.state==="sent") return "已交给执行者返工"+(g.decided_by==="auto"?"（自动采纳）":"");
+  if(g.decision==="accept") return "已采纳"+(g.decided_by==="auto"?"（自动）":"")+"：随下一次提交交给执行者";
+  if(g.decision==="reject") return "不采纳";
+  return "<b style='color:var(--sug)'>等你决定</b>"}
+function sugList(){
+  $("sugBox").hidden=!sugs.length; if(!sugs.length) return; const u=sugs.filter(g=>g.state==="open"&&!g.decision).length;
+  $("sCnt").textContent="（"+sugs.length+(u?"，待决定 "+u:"")+"）";
+  $("sHint").textContent=(rvName?rvName+" 提的，":"")+(rmode==="ask"?"粉色框。点“采纳”交给执行者返工（随你的提交生效），“不采纳”就不动。":"粉色框。你选了“执行者全听复核者的”：这些意见会自动交给执行者；没自动采纳的（把握低的，或连续 3 轮之后的）等你决定。")+" 按 V 跳到下一条。";
+  $("sList").innerHTML=sugs.map((g,i)=>{const open=g.state==="open";
+    const btn=!open?"":g.decision==="accept"?`<button data-sd="${i}" data-d="">撤回采纳</button>`:g.decision==="reject"?`<button data-sd="${i}" data-d="accept">改为采纳</button>`:`<button class="ok" data-sd="${i}" data-d="accept">采纳</button><button data-sd="${i}" data-d="reject">不采纳</button>`;
+    return `<div class="item sg${i===ssel?" sel":""}" data-si="${i}"><div class="h"><span class="n">复${i+1}</span><span class="chip" style="background:var(--sug)">${escH(g.category_name||g.category)}</span><span class="cf">${CONF[g.confidence]||""}</span><span class="cf" style="margin-left:auto">${escH(g.id)}</span></div>${g.note?`<div class="note">${escH(g.note)}</div>`:""}<div class="note">(${g.x}, ${g.y})  ${g.w}×${g.h}</div><div class="sgst">${sugStatus(g)}</div>${btn?`<div class="sgb">${btn}</div>`:""}</div>`}).join("")}
+function goSug(i){const g=sugs[i]; if(!g) return; ssel=i; view.cx=g.x+g.w/2; view.cy=g.y+g.h/2; const p=panes[1]; view.s=Math.min(4,Math.max(1,Math.min(p.w/((OR>=5?g.h:g.w)+160),p.h/((OR>=5?g.w:g.h)+160)))); sugList(); draw()}
+$("sList").onclick=async e=>{const b=e.target.closest("[data-sd]");
+  if(b){e.stopPropagation(); const g=sugs[+b.dataset.sd], d=b.dataset.d||null; const r=await post("suggestion",{name:M.name,ids:[g.id],decision:d});
+    if(!(r&&r.ok)){await tell2("没存上："+((r&&r.error)||"复查服务没有回应")); return}
+    if(!r.changed){await tell2("这条已经交给执行者了，不能再改。"); try{const j=await (await fetch(API+"state",{cache:"no-store"})).json(); sugs=((j.images||{})[M.name]||{}).sugs||[]}catch(e){} sugList(); draw(); return}
+    g.decision=d; g.decided_by=d?"user":null; if(d==="accept"&&verdict!=="fix"){verdict="fix"; showVerdict()} sugList(); draw(); return}
+  const it=e.target.closest("[data-si]"); if(it) goSug(+it.dataset.si)};
+addEventListener("keydown",e=>{if($("dlg").open||$("msg").open||e.metaKey||e.ctrlKey||e.key.toLowerCase()!=="v"||!sugs.length) return; const n=sugs.length;
+  for(let k=1;k<=n;k++){const i=(ssel+k+n)%n; if(sugs[i].state==="open"&&!sugs[i].decision){goSug(i); return}} goSug((ssel+1)%n)});
+$("types").innerHTML=TYPES.map((t,i)=>`<label><input type="radio" name="ty" value="${t.k}" ${i===0?"checked":""}> ${t.name}<div class="sub">${t.sub}</div></label>`).join("");
+let pending=null;
+function ask(m,edit){pending={m,edit}; document.querySelectorAll("#types label").forEach(l=>{l.hidden=l.querySelector("input").value==="revert_prev"&&!VERS.length}); document.querySelectorAll('input[name=ty]').forEach(r=>r.checked=r.value===(m.category||"leftover_dust")); $("note").value=m.note||""; $("dlg").showModal(); $("note").focus()}
+$("dCancel").onclick=()=>{$("dlg").close(); pending=null; draft=null; draw()};
+$("frm").onsubmit=e=>{e.preventDefault(); const k=document.querySelector('input[name=ty]:checked').value, T=TYPES.find(t=>t.k===k); const m=pending.m; m.category=k; m.type=T.t; m.note=$("note").value.trim(); delete m.old; if(!pending.edit) marks.push(m); sel=marks.indexOf(m); $("dlg").close(); pending=null; draft=null; save()};
+panes.forEach(p=>{
+  let st=null;
+  p.el.addEventListener("wheel",e=>{e.preventDefault(); const r=p.el.getBoundingClientRect(); zoomAt(p,e.clientX-r.left,e.clientY-r.top,Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.0022)))},{passive:false});
+  p.el.addEventListener("pointerdown",e=>{if(e.button!==0) return; p.el.setPointerCapture(e.pointerId); const r=p.el.getBoundingClientRect(), sx=e.clientX-r.left, sy=e.clientY-r.top;
+    if(marking){const [x,y]=toImg(p,sx,sy); draft={x0:x,y0:y,x1:x,y1:y}; st={mark:true}} else {st={sx,sy,cx:view.cx,cy:view.cy}; p.el.classList.add("drag")}});
+  p.el.addEventListener("pointermove",e=>{if(!st) return; const r=p.el.getBoundingClientRect(), sx=e.clientX-r.left, sy=e.clientY-r.top;
+    if(st.mark){const [x,y]=toImg(p,sx,sy); draft.x1=x; draft.y1=y} else moveCenter(st.cx,st.cy,sx-st.sx,sy-st.sy); draw()});
+  const up=()=>{if(!st) return; p.el.classList.remove("drag"); if(st.mark&&draft){let x=Math.round(Math.max(0,Math.min(draft.x0,draft.x1))), y=Math.round(Math.max(0,Math.min(draft.y0,draft.y1))), w=Math.round(Math.abs(draft.x1-draft.x0)), h=Math.round(Math.abs(draft.y1-draft.y0)); if(w<4||h<4){x=Math.max(0,x-20); y=Math.max(0,y-20); w=40; h=40} w=Math.min(w,M.width-x); h=Math.min(h,M.height-y); ask({image:M.name,x,y,w,h},false)} st=null};
+  p.el.addEventListener("pointerup",up); p.el.addEventListener("pointercancel",up);
+});
+function toggle(id,v){$(id).setAttribute("aria-pressed",v)}
+function setMark(v){marking=v; toggle("bMark",v); document.body.classList.toggle("marking",v)}
+function setBoost(v){if(v&&M.negative) $("viewPolarity").value="positive"; boost=v;draw(); toggle("bBoost",v); $("panes").classList.toggle("boost",v)}
+function setLayout(v){single=v; toggle("bLayout",v); $("panes").classList.toggle("single",v); $("pL").style.display=v?"none":""; size()}
+$("bFit").onclick=fit; $("b100").onclick=()=>setScale(1); $("b200").onclick=()=>setScale(2); $("b400").onclick=()=>setScale(4);
+$("bLayout").onclick=()=>setLayout(!single); $("bBoost").onclick=()=>setBoost(!boost); $("bMark").onclick=()=>setMark(!marking);
+$("bRep").onclick=()=>{showRep=!showRep; toggle("bRep",showRep); draw()}; $("bClean").onclick=()=>{clean=!clean; toggle("bClean",clean); draw()}; $("bNext").onclick=()=>goRegion(cur+1); $("bPrev").onclick=()=>goRegion(cur-1);
+const bl=$("bBlink"); bl.onpointerdown=()=>{blink=true; draw()}; bl.onpointerup=bl.onpointerleave=()=>{blink=false; draw()};
+function markRegion(){if(cur<0) return; const r=M.regions[cur], pad=12, x=Math.max(0,r[0]-pad), y=Math.max(0,r[1]-pad); ask({image:M.name,x,y,w:Math.min(M.width-x,r[2]+2*pad),h:Math.min(M.height-y,r[3]+2*pad)},false)}
+addEventListener("keydown",e=>{ if($("dlg").open||e.metaKey||e.ctrlKey) return; const k=e.key.toLowerCase();
+  if(k==="b"){blink=true; draw()} else if(k==="f") fit(); else if(k==="1") setScale(1); else if(k==="2") setScale(2); else if(k==="4") setScale(4);
+  else if(k==="e") setBoost(!boost); else if(k==="m") setMark(!marking); else if(k==="r") $("bRep").click(); else if(k==="h") $("bClean").click(); else if(k==="n") goRegion(cur+1); else if(k==="p") goRegion(cur-1);
+  else if(k===" "){e.preventDefault(); markRegion()} else if(k==="escape") setMark(false)});
+addEventListener("keyup",e=>{if(e.key.toLowerCase()==="b"){blink=false; draw()}});
+function payload(){return {reviewer:"user",strength:level?{n:level.n,name:level.name}:null,image:M.name,before:M.before,after:M.after,size:[M.width,M.height],images:[{image:M.name,verdict:active().length?"fix":"pass"}],
+  findings:active().map(m=>({image:M.name,x:m.x,y:m.y,w:m.w,h:m.h,type:m.type,category:m.category,category_name:(TYPES.find(t=>t.k===m.category)||{}).name,confidence:"high",note:m.note||""}))}}
+$("bExport").onclick=()=>{const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(payload(),null,1)],{type:"application/json"})); a.download="返工清单_"+M.name+".json"; a.click()};
+$("bCopy").onclick=async()=>{const t=JSON.stringify(payload(),null,1); try{await navigator.clipboard.writeText(t); $("bCopy").textContent="已复制"}catch(e){prompt("复制下面的内容：",t)} setTimeout(()=>$("bCopy").textContent="复制清单",1500)};
+$("bClear").onclick=async()=>{const n=active().length; if(n&&await ask2("清空这张图这一轮的 "+n+" 个标记？（上一轮的标记留着）","清空")){marks=marks.filter(m=>m.old); sel=-1; save()}};
+let level=null; try{level=JSON.parse(localStorage.getItem("dust-review:level")||"null")}catch(e){}
+const LV=[null,{n:1,name:"保守",d:"只修天空、平水面、平墙面里边缘锐利的白点白线。最快，几乎不会误伤。"},{n:2,name:"标准",d:"再加有纹理区域里的灰尘，两个复核员都认定才修。日常用这档。"},{n:3,name:"彻底",d:"再加柔和白痕、贴着绳索电线的纤维、画幅边缘的划痕带；另一个模型逐轮复查到通过。"},{n:4,name:"极致",d:"再加人物和主体放大专查，疑难处由你裁决。最慢、最贵。"}]; let imgLevel=null;
+function showLevel(){const g=level?level.n+" "+level.name:null; $("sLevel").innerHTML=`<option value="">${API?"跟随整批"+(g?"（"+g+"）":"（未选）"):"未选"}</option>`+LV.slice(1).map(l=>`<option value="${l.n}">${l.n} ${l.name}</option>`).join(""); $("sLevel").value=API?(imgLevel||""):(level?level.n:""); $("sLevel").title=(LV[API?(imgLevel||(level&&level.n)):(level&&level.n)]||{d:"还没选强度"}).d}
+function pickLevel(n){n=+n||null; if(API){imgLevel=n; post("image",{name:M.name,verdict,level:imgLevel})} else {level=n?{n,name:LV[n].name}:null; localStorage.setItem("dust-review:level",JSON.stringify(level))} showLevel()}
+$("sLevel").onchange=e=>pickLevel(e.target.value);
+function openLevel(){const f=$("lvFrame"); if(!f.src) f.src="strength.html?embed=level"; $("lvWrap").hidden=false; const n=API?(imgLevel||(level&&level.n)):(level&&level.n); f.onload=()=>{if(n) f.contentWindow.postMessage({setDustLevel:n},"*")}; if(n&&f.contentWindow) f.contentWindow.postMessage({setDustLevel:n},"*")}
+$("bLevel").onclick=openLevel; $("lvClose").onclick=()=>{$("lvWrap").hidden=true};
+addEventListener("message",e=>{if(e.data&&e.data.dustLevel) pickLevel(e.data.dustLevel)});
+addEventListener("keydown",e=>{if(!$("dlg").open&&e.key.toLowerCase()==="l"&&!e.metaKey&&!e.ctrlKey) openLevel()});
+showLevel();
+function blinkLabel(){const t="按住看"+(VERS.length?verName(kL).replace("（最新）",""):"修前"); $("bBlink").textContent=t; $("bBlink").title=t+" (B)"}
+function showVerdict(){toggle("bPass",verdict==="pass"); toggle("bFix",verdict==="fix")}
+async function nextImage(){const i=order.indexOf(M.name), pend=new Set(((stState.batch||{}).images||[]).filter(x=>x.pending).map(x=>x.name));
+  for(let k=1;k<order.length;k++){const n=order[(i+k)%order.length]; const s=(stState.images||{})[n]; if(!pend.has(n)&&(!s||!s.verdict)){location.href="../"+encodeURIComponent(n)+"/index.html"; return}}
+  let ud=0, qa=0; try{const j=await (await fetch(API+"state",{cache:"no-store"})).json(), G=Object.values(j.images||{}).flatMap(x=>x.sugs||[]); ud=G.filter(g=>g.state==="open"&&!g.decision).length; qa=G.filter(g=>g.state==="open"&&g.decision==="accept").length}catch(e){}
+  if(API&&await ask2("这一批都看过了。现在把结论提交给 Agent？"+(pend.size?`\n（还有 ${pend.size} 张在处理，留到下一轮）`:"")+(qa?`\n你采纳的 ${qa} 条复核意见会一起交给执行者。`:"")+(ud?`\n复核者还有 ${ud} 条意见你没决定：没决定的不会交给执行者。`:""),"提交","回列表再看看")){const r=await post("submit",{}); if(!(r&&r.ok)){await tell2("没提交上：复查服务没有回应。回列表再点一次“提交给 Agent”。")}}
+  location.href="../../index.html"}
+async function setVerdict(v){if(v==="pass"&&active().length){await tell2("这张还有 "+active().length+" 个标记。先删掉标记，或者选“需返修”。"); return}
+  const qa=sugs.filter(g=>g.state==="open"&&g.decision==="accept").length; if(v==="pass"&&qa){await tell2("这张有 "+qa+" 条已采纳的复核意见要返工。先把它们改成“撤回采纳”，再标通过。"); return} const was=verdict; verdict=v; showVerdict(); const ok=await post("image",{name:M.name,verdict,marks:wire(),built:myBuilt()}); if(API&&!(ok&&ok.ok)){verdict=was; showVerdict(); await tell2("没存上："+((ok&&ok.error)||"复查服务没有回应。请让 Agent 重新打开复查站，再点一次。")); return} if(stState){stState.images=stState.images||{}; stState.images[M.name]={verdict}} if(v==="pass"||(v==="fix"&&active().length)) nextImage(); else if(v==="fix") tell2("已标为需返修。请框出有问题的位置（按 M 画框，或按 N 逐处看、空格标记），执行者才知道修哪里。")}
+$("bList").onclick=()=>{location.href="../../index.html"}; $("bPass").onclick=()=>setVerdict("pass"); $("bFix").onclick=()=>setVerdict("fix"); $("bNextImg").onclick=()=>nextImage();
+addEventListener("keydown",e=>{if(!API||$("dlg").open||$("msg").open||e.metaKey||e.ctrlKey) return; const k=e.key.toLowerCase(); if(k==="y") setVerdict("pass"); else if(k==="x") setVerdict("fix"); else if(k==="arrowright") nextImage()});
+(async()=>{ if(!API) return; try{const r=await fetch(API+"state"); stState=await r.json(); if(!stState.batch) throw 0}catch(e){API=null; return}
+  {const C={claude:"#e08a5b",codex:"#b6b0ea",gemini:"#a585f4",deepseek:"#5f90f2",qwen:"#7b86f0",grok:"#e8c15a",minimax:"#f07a5a",kimi:"#b9b4e8",zhipu:"#8d93a8",other:"#9aa0a6"}, u=(stState.ui||{}).agent, a=C[u]?u:stState.agent; if(C[a]) document.documentElement.style.setProperty("--acc",C[a])}   // the station's chosen agent colour; no background here, it would disturb colour judgement
+  order=stState.batch.images.map(i=>i.name); const s=(stState.images||{})[M.name];
+  if(s&&s.rework_failed){const f=s.rework_failed, why=((s.marks||[]).find(m=>m.failed&&m.result)||(s.sugs||[]).find(g=>g.failed&&g.result)||{}).result;   // 执行者按情况写好的说明（旧项目、多个框时选择不同）
+    NOTES.push(why||"⚠ 上次返工没有做：这次的框做不到“框外一个像素都不动”（"+(f.reason||"框外证明未通过")+"）。成片仍是返工前的版本。\n可以把框画大到盖住整处修补后重新提交，或者觉得现在可以接受就改判通过。"); showNotes()} if(s){marks=s.marks||[]; verdict=s.verdict||null; imgLevel=s.level||null} else marks=[];
+  sugs=(s&&s.sugs)||[]; rmode=stState.review_mode||"ask"; rvName={claude:"Claude",codex:"Codex",gemini:"Gemini",deepseek:"DeepSeek",qwen:"Qoder",grok:"Grok Build",minimax:"MiniMax Code",kimi:"Kimi Code",zhipu:"ZCode",other:"复核者"}[stState.reviewer]||""; sugList();
+  setInterval(async()=>{if(document.hidden||$("dlg").open||$("msg").open) return; try{const j=await (await fetch(API+"state",{cache:"no-store"})).json(); const ns=((j.images||{})[M.name]||{}).sugs||[];
+    if(JSON.stringify(ns)!==JSON.stringify(sugs)){sugs=ns; rmode=j.review_mode||"ask"; sugList(); draw()}}catch(e){}},8000);
+  level=stState.level||null; showLevel();
+  VERS=((stState.batch.images.find(i=>i.name===M.name)||{}).versions)||[];
+  if(VERS.length){const ks=["b"].concat(VERS.map(v=>v.k),["a"]), o=ks.map(k=>`<option value="${k}">${verName(k)}</option>`).join(""); $("sL").innerHTML=o; $("sR").innerHTML=o; kL=VERS[VERS.length-1].k; $("sL").value=kL; $("sR").value=kR; $("verBox").hidden=false; $("sL").onchange=e=>{kL=e.target.value; blinkLabel(); draw()}; $("sR").onchange=e=>{kR=e.target.value; draw()}; $("saveHint").textContent="这张返工过：左边默认是上一轮，右边是最新。上方“左/右”下拉框可以换成原图或任意一轮。上一轮的标记下面写着这次是怎么处理的。标记和结论自动存到复查站。"}
+  else $("saveHint").textContent="标记和结论会自动存到复查站，执行者直接读取，不用导出。看完最后一张会问你要不要直接提交。"; $("stn").hidden=false; blinkLabel(); $("bExport").hidden=true; $("bCopy").hidden=true; showVerdict(); list(); draw()})();
+const NOTES=[]; function showNotes(){$("pageNote").textContent=NOTES.join("\n\n"); $("pageNote").hidden=!NOTES.length}
+if(M.lossy_note) NOTES.push(M.lossy_note);
+if(OR!==1) NOTES.push("原图带方向标记，这里按拍摄方向显示；像素按存储方向保存，状态栏和标记里的坐标是存储坐标。");
+showNotes();
+new ResizeObserver(size).observe($("panes")); size(); fit(); list();
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+# per-machine configuration and caches
+local.json
+__pycache__/
+*.pyc
+# macOS
+.DS_Store
+._*

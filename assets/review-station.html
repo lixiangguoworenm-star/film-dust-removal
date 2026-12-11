@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>底片除尘</title>
+<style>
+  :root{--bg:#17171a;--panel:#222226;--ink:#ececf0;--mute:#9a9aa5;--line:#38383f;--acc:#e08a5b;--ok:#3fbf7f;--fix:#ff5c5c;--rep:#35c3d6;--rm:#ef6b5c;--skip:#8a8a94;--keep:#5fbf86;--ask:#e0b84a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+  button,select,input{font:inherit;color:var(--ink)}
+  button{background:#2c2c32;border:1px solid var(--line);border-radius:7px;padding:5px 12px;cursor:pointer}
+  button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+  button:disabled{opacity:.45;cursor:default} [hidden]{display:none!important}
+  #tour{position:fixed;inset:0;z-index:45} #tourSpot{position:fixed;border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.62);outline:2px solid var(--acc);transition:top .25s,left .25s,width .25s,height .25s;pointer-events:none}
+  #tourCard{position:fixed;width:min(360px,calc(100vw - 24px));background:#222226;border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.5);transition:top .25s,left .25s} #tourCard h3{margin:4px 0 6px;font-size:15px} #tourCard p{margin:0;line-height:1.6;font-size:13.5px} #tourN{font-size:12px}
+  @media (prefers-reduced-motion:reduce){#tourSpot,#tourCard{transition:none}}
+  .primary{background:var(--acc);border-color:var(--acc);color:#1a1a1a;font-weight:700}
+  .mute{color:var(--mute)} .sp{flex:1}
+  header{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:9px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+  header>b{font-size:16px}
+  #steps{display:flex;gap:6px;flex-wrap:wrap}
+  #steps button{border-radius:999px;padding:3px 12px;font-size:13px;background:#2a2a30} #steps button b{color:var(--acc);font-weight:600}
+  .bar{height:6px;background:#2c2c32;border-radius:3px;overflow:hidden;width:120px;display:flex}.bar i{display:block;height:100%}
+  #todo{font-weight:700} #todo.dirty{color:var(--acc)} #bSubmit.ready{box-shadow:0 0 0 3px rgba(255,255,255,.12)}
+  main{position:relative;z-index:1;padding:14px 16px 64px;max-width:1500px;margin:0 auto}
+  .step{margin-bottom:20px;scroll-margin-top:64px}
+  .sh{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin:4px 0 10px} .sh h2{font-size:18px;margin:0}
+  .sh .fold{margin-left:auto;padding:2px 10px;font-size:12.5px} .step.folded>.sb{display:none} .step.folded .sh{margin-bottom:0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+  /* ① strength */
+  .rangewrap{padding:0 12.5%} #lv{width:100%;accent-color:var(--acc);height:28px;margin:0}
+  #ticks{display:grid;grid-template-columns:repeat(4,1fr);margin-top:4px}
+  #ticks button{background:none;border:0;color:var(--mute);padding:4px 0;font-size:14px} #ticks button.on{color:var(--acc);font-weight:700}
+  #s1.unset #lv{opacity:.45} #lvHint{margin:6px 0 0;text-align:center}
+  #scene{width:100%;height:auto;display:block;border-radius:10px;border:1px solid var(--line)}
+  #sampleMeta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  #inputFormats select{color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:3px 6px} #inputFormats select:disabled{opacity:1;color:inherit;-webkit-text-fill-color:currentColor}
+  #sampleMeta select{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:3px 6px;max-width:100%}
+  #sampleStage{overflow:hidden;border:1px solid var(--line);border-radius:10px;background:#181818}
+  #sampleCanvas{position:relative;max-width:100%;margin:auto}
+  #samplePhoto{display:block;width:100%;height:auto}
+  #sampleMarks{position:absolute;inset:0}
+  #sampleMarks button{position:absolute;transform:translate(-50%,-50%);padding:0;background:transparent;border:2px solid var(--mark);border-radius:50%;min-width:15px;min-height:15px;box-shadow:0 0 0 1px #19191d, inset 0 0 0 1px #19191d}
+  #sampleMarks button:hover,#sampleMarks button:focus-visible{z-index:1;outline:2px solid white;outline-offset:1px}
+  #sampleMarks [data-action=remove]{--mark:var(--rm)} #sampleMarks [data-action=keep]{--mark:var(--keep)}
+  #sampleMarks [data-action=ask]{--mark:var(--ask)} #sampleMarks [data-action=skip],#sampleMarks [data-action=list]{--mark:var(--skip)}
+  #sampleMarks [data-action=list]{border-style:dashed}
+  #sampleDialog{width:max-content;max-width:96vw;max-height:90vh;overflow:auto}
+  #sampleDialog h3{margin:0 0 4px} #sampleDialog p{margin:4px 0;overflow-wrap:anywhere}
+  #sampleCropView{overflow:auto;max-width:100%;background:#161616;margin:10px 0}
+  #sampleCrop{display:block;max-width:none;margin:auto}
+  .tb{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0 0}
+  .tb button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1a1a1a}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-left:auto}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+  .g2{display:grid;grid-template-columns:1.3fr 1fr;gap:12px} @media (max-width:820px){.g2{grid-template-columns:1fr}.legend{margin-left:0}}
+  .lvl{font-size:20px;font-weight:700;color:var(--acc)}
+  table{border-collapse:collapse;width:100%;font-size:13.5px} td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top} th{color:var(--mute);font-weight:500}
+  .meter{display:grid;grid-template-columns:5em 1fr;gap:8px;align-items:center;font-size:13px;margin:6px 0}
+  .track{height:8px;border-radius:5px;background:#33333a;overflow:hidden}.fill{height:100%;background:var(--acc);transition:width .25s}
+  .tag{display:inline-block;border-radius:6px;padding:0 7px;font-size:12px;color:#111;font-weight:600}
+  .t-rm{background:var(--rm)}.t-skip{background:var(--skip)}.t-ok{background:var(--keep)}.t-ask{background:var(--ask)}
+  .note{font-size:13px;color:var(--mute);margin:8px 0 0}
+  .mark{transition:opacity .3s} .ring{fill:none;stroke-width:2.5;opacity:0;transition:opacity .2s} .show .ring{opacity:1}
+  .lab{font:600 12px -apple-system,"PingFang SC",sans-serif;opacity:0;transition:opacity .2s;paint-order:stroke;stroke:#000;stroke-width:3px;fill:#fff} .show .lab{opacity:1}
+  details>summary{cursor:pointer;color:var(--mute)} details[open]>summary{margin-bottom:8px} ul{margin:0;padding-left:1.2em} li{margin:2px 0}
+  /* ② agent */
+  #agentCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+  .ag{position:relative;display:grid;grid-template-columns:56px 1fr;grid-template-rows:auto 1fr;gap:2px 12px;text-align:left;padding:12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);min-height:96px;transition:border-color .2s,transform .15s}
+  .ag:hover{border-color:var(--c);transform:translateY(-1px)} .ag.on{border-color:var(--c);box-shadow:0 0 0 1px var(--c) inset}
+  .ag[aria-disabled=true]{opacity:.55;cursor:not-allowed;transform:none}
+  .ag img{grid-row:1/3;width:56px;height:56px;border-radius:50%;background:#000} .agn{font-weight:700;font-size:15px;align-self:end}
+  .ags{font-size:12.5px;color:var(--mute);line-height:1.45} .agb{grid-column:2;justify-self:start;font-size:11.5px;border-radius:999px;padding:0 8px;background:var(--c);color:#111;font-weight:700}
+  .run{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-left:6px;vertical-align:1px}
+  #dirRow{display:flex;gap:8px;align-items:center;margin:12px 0 0;flex-wrap:wrap} #dir{flex:1;min-width:260px;background:#1b1b1f;border:1px solid var(--line);border-radius:8px;padding:6px 9px}
+  .ptabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px} .ptabs button[aria-selected=true]{border-color:var(--acc);color:var(--acc)}
+  pre.prompt{white-space:pre-wrap;background:#1b1b1f;border:1px solid var(--line);border-radius:10px;padding:12px;margin:8px 0;font:13px/1.6 ui-monospace,Menlo,monospace;max-height:420px;overflow:auto}
+  /* ③ review */
+  #handover{border-color:var(--acc)} #handover h3{margin:0 0 4px;font-size:15px}
+  #revBox{margin-top:12px} .rvh{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px} #revCards{display:flex;gap:8px;flex-wrap:wrap}
+  .rv{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;border:1px solid var(--line);background:var(--panel)} .rv img{width:28px;height:28px;border-radius:50%}
+  .agx{grid-row:span 2;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:#2c2c32;color:var(--mute);font-size:24px}
+  .rv .rvx{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#2c2c32;color:var(--mute)} .rv.on{border-color:var(--c);box-shadow:0 0 0 1px var(--c) inset} .rv .same{font-style:normal;font-size:11px;color:var(--fix)}
+  #modeRow{display:grid;gap:6px;margin-top:10px} #modeRow .mode{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+  #modeRow .mode b{display:block} #modeRow .mode:has(input:checked){border-color:var(--acc)} #modeRow input:disabled+span{opacity:.5} #lowRow{font-size:13px;color:var(--mute);padding-left:4px}
+  :root{--sugc:#f472d0} #revHandover{border-color:var(--sugc)} #revHandover h3{margin:0 0 4px;font-size:15px}
+  .sug{font-size:12.5px;margin-top:4px;color:var(--mute);line-height:1.6} .sug b{color:var(--sugc)} .sug button{padding:0 8px;font-size:12px;margin-left:4px}
+  #auditNote{margin:-4px 0 12px;font-size:13px;color:var(--sugc)} #auditNote:empty{display:none}
+  #note{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:14px}
+  #note.done{border-color:var(--ok)} #note.warn{border-color:var(--acc)}
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+  .ic{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+  .ic.pass{border-color:var(--ok)} .ic.fix{border-color:var(--fix)}
+  .thumb{display:block;background:#0c0c0e;aspect-ratio:16/10;position:relative;color:#fff;text-decoration:none}
+  .thumb img{width:100%;height:100%;object-fit:contain;display:block}
+  .chip{position:absolute;left:8px;top:8px;border-radius:6px;padding:1px 9px;font-weight:700;font-size:12.5px;background:rgba(0,0,0,.72);color:#fff}
+  .chip.pass{background:var(--ok);color:#111}.chip.fix{background:var(--fix);color:#111}.chip.re{left:auto;right:8px;background:var(--rep);color:#111}.chip.wait{background:#55555e;color:#fff}
+  .ib{padding:10px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+  .name{font-weight:700;word-break:break-all} .meta{color:var(--mute);font-size:12.5px}
+  .acts{display:flex;gap:6px;margin-top:auto;padding-top:4px;flex-wrap:wrap}
+  .acts a{flex:1;text-align:center;text-decoration:none;color:#1a1a1a;background:var(--ink);border-radius:7px;padding:5px 10px;font-weight:600;white-space:nowrap}
+  .acts button[aria-pressed=true].p{background:var(--ok);border-color:var(--ok);color:#111;font-weight:700}
+  .acts button[aria-pressed=true].f{background:var(--fix);border-color:var(--fix);color:#111;font-weight:700}
+  .ic select{background:#2c2c32;border:1px solid var(--line);border-radius:7px;padding:3px 6px;width:100%}
+  /* look: the character behind the page (never over a scan), the hand-over intro, and the quiet settings button */
+  #bgx{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;transition:opacity .6s;-webkit-mask-image:linear-gradient(to left,#000 40%,transparent 92%);mask-image:linear-gradient(to left,#000 40%,transparent 92%)}
+  #bgx[hidden]{display:none} #bgx img,#bgx video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:78% 35%}
+  #intro{position:fixed;inset:0;z-index:40;background:#000;opacity:0;transition:opacity .4s;cursor:pointer} #intro.on{opacity:1} #intro[hidden]{display:none}
+  #intro img,#intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:72% 40%}
+  #intro .cap{position:absolute;left:6vw;bottom:14vh;display:flex;flex-direction:column;gap:6px;text-shadow:0 2px 12px #000}
+  #intro .cap b{font-size:clamp(26px,4vw,44px);color:var(--c,#fff)} #intro .cap span{font-size:clamp(14px,1.6vw,18px);color:#ddd}
+  #intro .skip{position:absolute;right:20px;bottom:16px;font-size:12px;color:#888}
+  #bgBtn{position:fixed;right:12px;bottom:12px;z-index:6;width:26px;height:26px;padding:0;border-radius:50%;font-size:13px;line-height:1;opacity:.18;background:#2c2c32}
+  #bgBtn:hover,#bgBtn:focus-visible,#bgBtn[aria-expanded=true]{opacity:.9}
+  #bgPop{position:fixed;right:12px;bottom:46px;z-index:6;width:280px;background:#222226;border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 30px rgba(0,0,0,.5);font-size:13px}
+  #bgPop[hidden]{display:none} #bgPop label{display:flex;gap:8px;align-items:center} #bgPop input[type=range]{flex:1;accent-color:var(--acc)} #bgPop input[type=checkbox]{accent-color:var(--acc)}
+  #bgPop select{background:#2c2c32;border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+  #oAg{display:flex;gap:6px} #oAg button{width:30px;height:30px;padding:0;border-radius:50%;border:2px solid transparent;opacity:.55} #oAg button[aria-pressed=true]{opacity:1;border-color:var(--acc)} #oAg img{width:100%;height:100%;border-radius:50%;display:block}
+  dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px 18px;width:min(460px,92vw)} dialog::backdrop{background:rgba(0,0,0,.55)}
+  dialog p{margin:0;white-space:pre-wrap} .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+  /* the same file is the per-image strength picker inside the compare page */
+  body.embed header,body.embed #s2,body.embed #s3,body.embed #bgBtn,body.embed .sh .fold{display:none}
+  html {overflow-anchor:none}
+  #livePanel {margin-bottom:18px}
+  #livePanel summary {color:var(--ink);font-weight:650}
+  #liveSummary {margin-left:.6em;color:var(--acc);font-weight:500}
+  #liveActors,#liveTimes,#liveAlert,#liveCurrent {margin:5px 0}
+  #liveAlert {color:var(--ask)} #liveCurrent {font-weight:600}
+  #liveEvents {margin:6px 0;color:var(--mute);max-height:10em;overflow:auto;padding-left:1.5em}
+  #scanLines > div,#fileNames > div {margin:4px 0;overflow-wrap:anywhere}
+  #fileOptions label {display:inline-flex;align-items:center;gap:4px;margin:4px 14px 4px 0}
+  #ticks small {display:block;white-space:pre-line;font-size:11.5px;font-weight:400;line-height:1.4}
+  #livePanel progress,.imageProgress progress {width:min(100%,390px);accent-color:var(--acc);height:8px}
+  .imageProgress {font-size:12px;color:var(--mute);margin:6px 0}
+  .imageProgress progress {display:block} #fileNames {font-size:13px}
+  body.embed #livePanel {display:none}
+</style>
+</head>
+<body>
+<div id="bgx" aria-hidden="true" hidden><img alt=""><video id="bgv" muted playsinline preload="auto" disablepictureinpicture tabindex="-1"></video></div>
+<div id="intro" hidden aria-hidden="true"><img alt=""><video muted playsinline preload="auto" disablepictureinpicture tabindex="-1"></video><div class="cap"><b id="introName"></b><span id="introSub"></span></div><span class="skip">点击跳过</span></div>
+<div id="tour" hidden><div id="tourSpot"></div><div id="tourCard" role="dialog" aria-modal="true" aria-labelledby="tourT" aria-describedby="tourD"><div class="mute" id="tourN"></div><h3 id="tourT"></h3><p id="tourD"></p><div class="row"><button id="tourSkip">跳过引导</button><button id="tourNext" class="primary">下一步</button></div></div></div>
+<header>
+  <b>底片除尘</b>
+  <nav id="steps" aria-label="步骤"><button data-go="s1">① 强度 <b id="pLv">未选</b></button><button data-go="s2">② 执行 <b id="pAg">未选</b></button><button data-go="s3">③ 复查 <b id="pRv">等处理</b></button></nav>
+  <span class="mute" id="round"></span>
+  <span class="bar" title="绿：通过；红：需返修"><i id="barP" style="background:var(--ok)"></i><i id="barF" style="background:var(--fix)"></i></span>
+  <span id="prog" class="mute"></span><span id="todo"></span>
+  <span class="sp"></span>
+  <button id="bTour" title="再看一遍使用引导">引导</button>
+  <button id="bSubmit" class="primary" title="把结论和标记交给执行者" hidden>提交给 Agent</button>
+</header>
+<main>
+  <details class="card" id="livePanel" hidden><summary>进度 <span id="liveSummary"></span></summary>
+    <div id="liveActors" class="mute"></div><div id="liveCurrent"></div><progress id="liveMeter" max="100" hidden></progress>
+    <div id="liveAlert" role="status"></div><div id="liveTimes" class="mute"></div><ol id="liveEvents"></ol>
+  </details>
+  <section class="step" id="s1" aria-labelledby="h1">
+    <div class="sh"><h2 id="h1">① 选除尘强度</h2><span class="mute" id="s1sub">拖动滑杆选一档。画面是示意图：说明每一档会处理哪些痕迹、哪些东西无论哪档都不会动。</span><button class="fold" data-fold="s1" aria-expanded="true">收起</button></div>
+    <div class="sb">
+      <div class="card">
+        <div class="rangewrap"><input id="lv" type="range" min="1" max="4" step="1" value="2" aria-label="除尘强度"></div>
+        <div id="ticks"><button data-v="1">1 保守</button><button data-v="2">2 标准</button><button data-v="3">3 彻底</button><button data-v="4">4 极致</button></div>
+        <p class="mute" id="lvHint"></p><p class="note" id="timeEstimate" hidden></p>
+      </div>
+      <div class="card">
+        <div id="inputFormats"></div>
+        <div id="scanLines" class="note"></div>
+        <p id="samplePending" class="mute" role="status" hidden>正在用你的图生成示意…</p>
+        <div id="projectSample" hidden>
+          <div id="sampleMeta">
+            <label>本项目的图 <select id="sampleImage" aria-label="选择示意图"></select></label>
+            <label id="samplePointLabel">查看裁切 <select id="samplePoint" aria-label="选择候选裁切"></select></label>
+            <span id="sampleReview" class="mute"></span>
+          </div>
+          <div id="sampleStage"><div id="sampleCanvas">
+            <img id="samplePhoto" alt="扫描件总览"><div id="sampleMarks" role="group" aria-label="抽样候选标注"></div>
+          </div></div>
+        </div>
+    <svg id="scene" viewBox="0 0 960 420" role="img" aria-label="示意画面：海边的船、天空、虚化的叶子和一个人，上面有各类灰尘和划痕">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fb3d6"/><stop offset="1" stop-color="#d9e6ee"/></linearGradient>
+        <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5f8fae"/><stop offset="1" stop-color="#3f6d8b"/></linearGradient>
+        <filter id="blur6"><feGaussianBlur stdDeviation="6"/></filter>
+        <filter id="blur3"><feGaussianBlur stdDeviation="3"/></filter>
+        <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .13 0"/></filter>
+      </defs>
+      <rect width="960" height="250" fill="url(#sky)"/>
+      <rect y="250" width="960" height="170" fill="url(#sea)"/>
+      <!-- real things (never touched) -->
+      <g id="real">
+        <path d="M70 268h150M300 290h120M520 275h90M700 300h160M150 320h80M430 335h140" stroke="#e8f3f8" stroke-width="2" opacity=".75"/>
+        <path d="M560 268 L760 268 L735 300 L585 300Z" fill="#f3f1ea" stroke="#3a3a3a" stroke-width="2"/>
+        <path d="M585 286h150" stroke="#2c2c2c" stroke-width="4"/>
+        <line x1="660" y1="268" x2="660" y2="70" stroke="#2a2a2a" stroke-width="3"/>
+        <line x1="660" y1="74" x2="752" y2="266" stroke="#333" stroke-width="1.6"/>
+        <line x1="660" y1="74" x2="566" y2="266" stroke="#333" stroke-width="1.6"/>
+        <line x1="660" y1="70" x2="660" y2="44" stroke="#2a2a2a" stroke-width="1.2"/>
+        <circle cx="660" cy="96" r="3.2" fill="#ffe9a8"/>
+        <path d="M250 110 q8 -9 16 0 q8 -9 16 0" fill="none" stroke="#2b2b2b" stroke-width="2"/>
+        <g filter="url(#blur6)"><ellipse cx="90" cy="380" rx="120" ry="42" fill="#5d7a45"/><ellipse cx="210" cy="400" rx="90" ry="30" fill="#9ab36a"/><path d="M0 330 L170 420 L120 420 L0 360Z" fill="#c9c08f"/></g>
+        <g><circle cx="440" cy="300" r="13" fill="#d8a47f"/><path d="M420 318 q20 -10 40 0 l6 60 h-52z" fill="#c94f3d"/><circle cx="446" cy="297" r="1.6" fill="#fff"/><circle cx="436" cy="304" r="1.3" fill="#fff"/></g>
+        <circle cx="880" cy="60" r="1.8" fill="#fff8d0"/>
+      </g>
+      <!-- defects: data-l = level from which they are removed; 9 = ask the user -->
+      <g id="defects" fill="#fbfbf7" stroke="#fbfbf7">
+        <g class="mark" data-l="1"><circle cx="120" cy="70" r="3"/><circle cx="131" cy="78" r="2"/><circle cx="330" cy="150" r="2.6"/><circle cx="800" cy="130" r="3"/><circle cx="470" cy="50" r="2.2"/></g>
+        <g class="mark" data-l="1"><path d="M360 60 q26 18 10 44 q-10 18 14 30" fill="none" stroke-width="1.6"/></g>
+        <g class="mark" data-l="2"><circle cx="610" cy="279" r="2.6"/><circle cx="716" cy="294" r="2.2"/><circle cx="330" cy="315" r="2.4"/></g>
+        <g class="mark" data-l="3"><ellipse cx="200" cy="170" rx="34" ry="16" filter="url(#blur6)" opacity=".8" stroke="none"/></g>
+        <g class="mark" data-l="3"><path d="M700 158 q10 4 6 14 q-4 9 5 15" fill="none" stroke-width="2"/></g>
+        <g class="mark" data-l="3"><path d="M10 418 l14 -16 M30 419 l6 -22 l10 20 M60 418 l18 -12 M92 419 l4 -18 M110 418 l22 -20 M150 419 l8 -14 l12 13 M190 418 l16 -18 M0 417 h230" fill="none" stroke-width="2"/></g>
+        <g class="mark" data-l="4"><circle cx="431" cy="294" r="1.5"/><circle cx="452" cy="336" r="1.6"/><circle cx="560" cy="200" r="1.2" opacity=".7"/><circle cx="90" cy="210" r="1.2" opacity=".7"/></g>
+        <g class="mark" data-l="9"><circle cx="612" cy="170" r="3"/></g>
+        <g class="mark" data-l="9"><path d="M840 200 q30 10 60 0" fill="none" stroke="#2c2c2c" stroke-width="1.4"/></g>
+      </g>
+      <rect width="960" height="420" filter="url(#grain)" opacity=".9" pointer-events="none"/>
+      <!-- annotations -->
+      <g id="ann">
+        <g data-k="d" data-l="1"><circle class="ring" cx="126" cy="74" r="16"/><text class="lab" x="148" y="70">灰尘点</text></g>
+        <g data-k="d" data-l="1"><circle class="ring" cx="372" cy="98" r="42"/><text class="lab" x="420" y="92">毛发</text></g>
+        <g data-k="d" data-l="2"><circle class="ring" cx="610" cy="279" r="11"/><circle class="ring" cx="716" cy="294" r="11"/><text class="lab" x="486" y="262">纹理区的点</text></g>
+        <g data-k="d" data-l="3"><ellipse class="ring" cx="200" cy="170" rx="46" ry="26"/><text class="lab" x="160" y="214">柔和白痕</text></g>
+        <g data-k="d" data-l="3"><circle class="ring" cx="705" cy="172" r="20"/><text class="lab" x="732" y="170">贴缆绳的纤维</text></g>
+        <g data-k="d" data-l="3"><rect class="ring" x="2" y="392" width="234" height="26" rx="5"/><text class="lab" x="244" y="410">画幅边缘划痕带</text></g>
+        <g data-k="d" data-l="4"><circle class="ring" cx="440" cy="314" r="30"/><text class="lab" x="340" y="372">主体上的细点</text></g>
+        <g data-k="ask"><circle class="ring" cx="612" cy="170" r="11"/><text class="lab" x="510" y="160">索具亮点？</text></g>
+        <g data-k="ask"><ellipse class="ring" cx="870" cy="204" rx="40" ry="14"/><text class="lab" x="838" y="234">暗色痕迹？</text></g>
+        <g data-k="ok"><circle class="ring" cx="266" cy="106" r="22"/><text class="lab" x="230" y="142">飞鸟</text></g>
+        <g data-k="ok"><circle class="ring" cx="660" cy="96" r="10"/><text class="lab" x="676" y="100">桅灯</text></g>
+        <g data-k="ok"><circle class="ring" cx="880" cy="60" r="10"/><text class="lab" x="838" y="46">星点</text></g>
+        <g data-k="ok"><ellipse class="ring" cx="780" cy="300" rx="84" ry="12"/><text class="lab" x="770" y="330">水面高光</text></g>
+        <g data-k="ok"><circle class="ring" cx="441" cy="300" r="9"/><text class="lab" x="462" y="296">皮肤水珠</text></g>
+      </g>
+    </svg>
+        <div class="tb">
+          <button id="bAfter" aria-pressed="true">修后</button><button id="bBefore" aria-pressed="false">修前</button><button id="bAnn" aria-pressed="true">显示标注</button>
+          <span class="legend"><span><i class="dot" style="background:var(--rm)"></i>这一档会去掉</span><span><i class="dot" style="background:var(--skip)"></i>这一档不处理</span><span><i class="dot" style="background:var(--keep)"></i>任何档都保留</span><span><i class="dot" style="background:var(--ask)"></i>先问你</span></span>
+        </div>
+        <p class="note" id="sceneNote">真实扫描里这些痕迹只有几个像素大，要在 100% 原尺寸、平滑区域还要加大对比才看得见；这里为了说明把它们画大了。</p>
+        <p class="note" id="sampleNote" hidden></p>
+      </div>
+      <div class="g2">
+        <div class="card"><div class="lvl" id="name"></div><p id="desc" style="margin:4px 0 10px"></p>
+          <p id="sampleCounts" hidden></p>
+          <table><tr><th style="width:6em">处理范围</th><td id="scope"></td></tr><tr><th>怎么复核</th><td id="review"></td></tr><tr><th>何时算完</th><td id="done"></td></tr><tr><th>适合</th><td id="fit"></td></tr></table></div>
+        <div class="card"><b>代价</b>
+          <div class="meter"><span>干净程度</span><div class="track"><div class="fill" id="mClean"></div></div></div>
+          <div class="meter"><span>花费/耗时</span><div class="track"><div class="fill" id="mCost"></div></div></div>
+          <div class="meter"><span>误修风险</span><div class="track"><div class="fill" id="mRisk"></div></div></div>
+          <p class="note" id="riskNote"></p><b style="display:block;margin-top:12px">各类痕迹在这一档</b><table id="cats"></table></div>
+      </div>
+      <details class="card"><summary>判别标准（四档通用，不随强度放宽）</summary><ul>
+        <li><b>它属于画面，还是浮在画面上？</b>灰尘和划痕不跟随景物的虚实、透视和光照，在虚化背景上依然边缘锐利。</li>
+        <li><b>它是中性白，还是带景物的颜色？</b>灰尘接近中性白；真实高光带色边、有渐变、符合光源方向。</li>
+        <li><b>去掉它，画面是否少了信息？</b>桅杆、缆绳、灯、水面高光、飞鸟、星点、皮肤上的水珠，去掉就是损伤。</li>
+        <li>拿不准的不修，做成 1:1 对比图交给你裁决；暗色痕迹默认不处理。</li>
+        <li>每次出片都会逐像素证明：遮罩以外没有任何变化。</li></ul></details>
+    </div>
+  </section>
+  <section class="step" id="s2" aria-labelledby="h2">
+    <div class="sh"><h2 id="h2">② 交给谁来做</h2><span class="mute" id="s2sub"></span><button class="fold" data-fold="s2" aria-expanded="true">收起</button></div>
+    <div class="sb">
+      <div id="agentCards" role="radiogroup" aria-label="执行除尘的 Agent"></div>
+      <div class="card" id="revBox">
+        <div class="rvh"><b>复核者（可选）：谁来挑错</b><span class="mute" id="revSub"></span></div>
+        <div id="revCards" role="radiogroup" aria-label="复核的 Agent"></div>
+        <div id="modeRow" role="radiogroup" aria-label="复核意见怎么用">
+          <label class="mode"><input type="radio" name="rmode" value="ask"><span><b>我逐条决定</b><span class="mute">复核意见先给你看（对比页里的粉色框），你点“采纳”的才交给执行者返工。</span></span></label>
+          <label class="mode"><input type="radio" name="rmode" value="auto"><span><b>执行者全听复核者的</b><span class="mute">复核意见直接交给执行者返工，返工后复核者自动复验；连续最多 3 轮，之后交给你。最后仍由你验收。</span></span></label>
+          <label id="lowRow"><input type="checkbox" id="autoLow"> 复核者自己没把握（低把握）的也自动采纳</label>
+        </div>
+      </div>
+      <div id="dirRow" hidden><label for="dir">扫描件所在的文件夹</label><input id="dir" placeholder="例如 /Volumes/我的硬盘/扫描/第四批" spellcheck="false"><span class="mute">（会写进交代 Agent 的话里，可不填）</span></div>
+      <details class="card" id="pBox" style="margin-top:12px"><summary>只看或复制交代某个 Agent 的话（不开始）</summary>
+        <div class="ptabs" role="tablist" id="pTabs"></div>
+        <p class="mute" id="pWhy" style="margin:0"></p><pre class="prompt" id="pText"></pre><button id="pCopy">复制</button> <span class="mute" id="pCopied"></span></details>
+    </div>
+  </section>
+  <section class="step" id="s3" aria-labelledby="h3">
+    <div class="sh"><h2 id="h3">③ 复查</h2><span class="mute" id="s3sub"></span></div>
+    <div class="card" id="handover" hidden><h3 id="hoTitle"></h3><p class="mute" id="hoText" style="margin:0"></p><pre class="prompt" id="hoPrompt"></pre><button id="hoCopy" class="primary">复制这段话</button> <span class="mute" id="hoCopied"></span></div>
+    <details class="card" id="revHandover" hidden><summary id="rhTitle"></summary><p class="mute" id="rhText" style="margin:0"></p><pre class="prompt" id="rhPrompt"></pre><button id="rhCopy" class="primary">复制这段话</button> <span class="mute" id="rhCopied"></span></details>
+    <div id="note"></div>
+    <div id="auditNote"></div>
+    <details class="card" id="fileSettings" hidden><summary>成片文件名 <span class="mute" id="fileChoice"></span></summary>
+      <div id="fileOptions"></div><div id="fileNames"></div>
+    </details>
+    <div id="grid"></div>
+  </section>
+</main>
+<button id="bgBtn" title="外观设置" aria-label="外观设置" aria-expanded="false" aria-controls="bgPop">◐</button>
+<div id="bgPop" hidden role="dialog" aria-label="外观设置">
+  <b>复查站设置</b>
+  <label><input type="checkbox" id="oPanel"> 自动打开右侧复查窗口</label>
+  <label><input type="checkbox" id="oBg"> 显示角色背景</label>
+  <label>眨眼 <select id="oMo"><option value="blink">偶尔眨一下（推荐）</option><option value="loop">一直循环</option><option value="off">静止</option></select></label>
+  <label>浓度 <input type="range" id="oOp" min="5" max="45" step="1" aria-label="背景浓度"> <span id="oOpV" class="mute"></span></label>
+  <label><input type="checkbox" id="oAuto"> 角色跟着执行的 Agent 走</label>
+  <div id="oAg" aria-label="固定用这个角色"></div>
+  <span class="mute">窗口偏好适用于本机各项目。复查开始后背景自动变淡；对比看片页不放背景，免得影响看颜色。</span>
+</div>
+<dialog id="dlg"><form method="dialog"><p id="dlgMsg"></p><div class="row"><button value="no" id="dlgNo">取消</button><button value="ok" id="dlgOk" class="primary">确定</button></div></form></dialog>
+<dialog id="sampleDialog" aria-labelledby="sampleTitle">
+  <h3 id="sampleTitle"></h3><p id="sampleDetail" class="mute"></p>
+  <div id="sampleCropView"><img id="sampleCrop" alt="候选处原尺寸裁切，左侧原图，右侧加大对比"></div>
+  <p id="sampleReason"></p><p id="sampleChanged" class="mute"></p>
+  <form method="dialog" class="row"><button autofocus>关闭裁切</button></form>
+</dialog>
+<script>
+const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const Q=new URLSearchParams(location.search), EMBED=Q.get("embed")==="level";
+const L={
+ 1:{name:"1 保守",desc:"只动最有把握的：纯颗粒区域里边缘锐利的亮点和亮线。",scope:"天空、平静水面、平整墙面里的灰尘点、毛发、短划痕。",review:"执行者每张抽 2–3 处自查。",done:"自动流程跑完。",fit:"大批量先过一遍；画面细节多、宁可留灰也不能伤细节。",clean:45,cost:12,risk:8,rn:"几乎只碰天空，误修风险最低，但有纹理的地方和淡白痕都会留下。"},
+ 2:{name:"2 标准",desc:"再处理有纹理区域里的可疑点，但每一处都要两个复核员一致判为灰尘才动。",scope:"1 档全部 + 船身、地面、建筑等纹理区里的灰尘点。柔和白痕、贴线纤维、边缘划痕带只列清单。",review:"候选图双人裁决，第二人持保护立场。",done:"候选全部裁决完。",fit:"日常出片的默认档。",clean:68,cost:40,risk:18,rn:"花费约为 3 档的一半。复核员容易把卵石、反光误报成灰尘，所以必须两人一致。"},
+ 3:{name:"3 彻底",desc:"再处理确认属于缺陷的柔和白痕、贴线纤维和边缘划痕带，由独立复核员逐轮检查。",scope:"2 档全部 + 柔和白痕（药膜损伤）、贴着缆绳/电线的纤维（沿线补，线不断）、画幅边缘的划痕带（只补划痕本身）。",review:"外部复核员每轮全幅搜查残留并抽查修补质量，出框；执行者返修。",done:"复核员对每一张都判“通过”。",fit:"要放大输出、要在 100% 下经得起看的片子。",clean:90,cost:75,risk:30,rn:"实测一批 20 张用了 7 轮（43→19→10→6→7→2→0 个框）。贴画幅边的几行是推算出来的内容，细看会略平。"},
+ 4:{name:"4 极致",desc:"在 3 档基础上，对人物和主体做 2 倍放大专查，每轮回看之前所有的框，最后由你验收。",scope:"3 档全部 + 主体上的细小点、极淡的点。",review:"同 3 档，并且疑难处做 1:1 对比图由你亲自裁决。",done:"复核员通过 + 你验收。",fit:"作品集、展览、大幅输出的单张。",clean:97,cost:100,risk:38,rn:"最干净，也最贵。阈值再低就会圈到胶片颗粒本身，修完反而发平，所以不是越低越好。"}
+};
+const CATS={grain:["灰尘点、毛发（纯颗粒区）",1],texture:["纹理区的灰尘点",2],soft:["柔和白痕",3],fiber:["贴缆绳/电线的纤维",3],edge:["画幅边缘划痕带",3],faint:["主体上的细点、极淡的点",4],ambiguous:["疑似索具反光或暮色天空亮点（默认保留，疑点交你决定）","ask"],dark:["暗色痕迹（黑线、暗弧）","ask"],real:["真实细节（桅杆、缆绳、灯、飞鸟、星点、水面高光、皮肤水珠等）","ok"]};
+const LVN={1:"保守",2:"标准",3:"彻底",4:"极致"};
+const AG={
+ claude:{n:"Claude",acc:"#e08a5b",sub:"页面在它的内置预览里打开；长任务放后台跑，跑完会通知它。"},
+ codex:{n:"Codex · GPT",acc:"#b6b0ea",sub:"长划痕、毛发清得干净。交代里会写明：不许另写补修（水面、立面最容易误伤）。"},
+ gemini:{n:"反重力 · Gemini",acc:"#a585f4",sub:"背景在前、约束放最后逐条写。单独测试时它误伤最多，所以只许脚本改像素。"},
+ deepseek:{n:"DeepSeek",acc:"#5f90f2",sub:"话最短、步骤编号。看不了图就直说，看图交给你。"},
+ qwen:{n:"Qoder · 通义",acc:"#7b86f0",sub:"阿里的 Qoder / QoderWork。交代写全、步骤编号；改像素只许用脚本。"},
+ grok:{n:"Grok Build",acc:"#e8c15a",sub:"原来的 Cursor。命令要你批准时它会停下等你；技能在 ~/.cursor/skills。"},
+ minimax:{n:"MiniMax Code",acc:"#f07a5a",sub:"MiniMax 的编程 Agent。技能从 ~/.agents/skills 读；长命令放后台。"},
+ kimi:{n:"Kimi Code",acc:"#b9b4e8",sub:"月之暗面的 Kimi Code。技能在 ~/.kimi-code/skills；看不了图就直说。"},
+ zhipu:{n:"ZCode · 智谱",acc:"#8d93a8",sub:"智谱 GLM 的桌面 Agent。技能在 ~/.zcode/skills；约束放最后逐条写。"},
+ other:{n:"其他 Agent",acc:"#9aa0a6",sub:"Copilot、Trae……能跑命令的都行：给它一段通用的交代。"}};
+const art=k=>!!AG[k];      // every card has a character (picture, blink video); "其他 Agent" is the shadow girl with the "?"
+const RM=matchMedia("(prefers-reduced-motion: reduce)");
+let stateRequest=0;
+let S=null, API=!EMBED&&location.protocol.startsWith("http"), tried=false, busy=false, introOn=false, autoFolded=false, embedLv=null, before=false, ann=true, pTab=null;
+let local={level:null,agent:null,dir:"",reviewer:null,mode:"ask",autoLow:false}; try{Object.assign(local,JSON.parse(localStorage.getItem("dustLocal")||"{}"))}catch(e){}
+const saveLocal=()=>{try{localStorage.setItem("dustLocal",JSON.stringify(local))}catch(e){}};
+const UI0={panel:true,agent:"auto",bg:true,motion:"blink",op:12}; let UI={...UI0}; if(!API) try{Object.assign(UI,JSON.parse(localStorage.getItem("dustUI")||"{}"))}catch(e){}
+if(UI.motion===true) UI.motion="blink";
+const station=()=>!!(API&&S&&S.batch);
+const curLevel=()=>EMBED?embedLv:station()?((S.level&&S.level.n)||null):local.level;
+const running=()=>station()&&AG[S.agent]?S.agent:null;
+const execAg=()=>station()?(AG[S.executor]?S.executor:null):(AG[local.agent]?local.agent:null);
+const curAgent=()=>AG[UI.agent]?UI.agent:(execAg()||running()||"claude");
+const revAg=()=>station()?(AG[S.reviewer]?S.reviewer:null):(AG[local.reviewer]?local.reviewer:null);
+// 处理已经开始：页面点过开始，或执行者按口头档位（new --level）直接 run，进度里已有处理阶段
+const begun=()=>station()&&!!(S.started||["process","rework","review","audit","delivery"].includes(S.progress?.phase));
+const rMode=()=>station()?(S.review_mode||"ask"):(local.mode||"ask");
+const sugsOf=n=>(((S&&S.images)||{})[n]||{}).sugs||[];
+const allSugs=()=>station()?Object.values(S.images||{}).flatMap(im=>im.sugs||[]):[];
+const undecided=G=>G.filter(g=>g.state==="open"&&!g.decision);
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+// ---------- dialogs (in the page: some agents' built-in panels block alert/confirm)
+function ask(text,ok="确定",no="取消",safe=false){return new Promise(res=>{const d=$("dlg"); $("dlgMsg").textContent=text; $("dlgOk").textContent=ok; $("dlgNo").hidden=!no; if(no) $("dlgNo").textContent=no; d.returnValue=""; d.onclose=()=>res(d.returnValue==="ok"); d.showModal(); (safe&&no?$("dlgNo"):$("dlgOk")).focus()})}   // safe：默认焦点放在“不做”这一边，连按回车不会误选
+const tell=t=>ask(t,"知道了",null);
+async function post(p,b){try{const r=await fetch("api/"+p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b),keepalive:p==="ui"}); const j=await r.json(); if(j&&j.error){await tell("没存上："+j.error); return null} return j}catch(e){await tell("没存上：复查服务没有回应。请让 Agent 重新打开复查站。"); return null}}
+
+// ---------- ① strength
+const sampleActions={remove:["去掉","rm"],list:["只列清单","skip"],skip:["不处理","skip"],ask:["先问你","ask"],keep:["保留","ok"]};
+const confidenceName={high:"高",medium:"中",low:"低"};
+const sceneIntro=$("s1sub").textContent;
+const categoryName=key=>key==="nondefect"?"不是瑕疵":CATS[key][0];
+const levelName=l=>l==="ok"?"保留":l==="ask"?"先问你":l+" 档起";
+function levelAction(l,lv){
+  if(l==="ok") return "keep";
+  if(l==="ask") return "ask";
+  if(l<=lv) return "remove";
+  return lv===2&&l===3?"list":"skip";
+}
+let sampleData=null, sampleVersion=null, sampleImageIndex=0;
+const currentSample=()=>sampleData&&sampleData.images[sampleImageIndex];
+function sampleURL(image,file){
+  return "api/sample/"+encodeURIComponent(image.directory||image.name)+"/"+encodeURIComponent(file)+"?v="+encodeURIComponent(sampleVersion);
+}
+async function readSamples(version){
+  if(!version) return null;
+  if(version===sampleVersion&&sampleData) return sampleData;
+  try{
+    const r=await fetch("api/sample.json",{cache:"no-store"});
+    if(r.ok){
+      const data=await r.json();
+      if(Array.isArray(data.images)&&data.images.length) return data;
+    }
+  }catch(e){/* 复查站下一次轮询时重试。 */}
+  return null;
+}
+function setSamples(data,version){
+  if(data===sampleData&&version===sampleVersion) return;
+  const previous=currentSample();
+  sampleData=data; sampleVersion=version;
+  if(!data) return;
+  if(!previous) before=true;
+  sampleImageIndex=Math.max(0,data.images.findIndex(im=>previous&&im.name===previous.name));
+  $("sampleImage").replaceChildren(...data.images.map((im,i)=>new Option(im.name,String(i))));
+  showSampleImage();
+}
+function showSampleImage(){
+  const im=currentSample(), points=im.candidates;
+  $("sampleImage").value=String(sampleImageIndex);
+  $("samplePhoto").alt=im.name+" 的扫描总览";
+  $("samplePhoto").src=sampleURL(im,"overview.jpg");
+  $("sampleCanvas").style.width=(55*im.width/im.height)+"vh";
+  $("sampleCanvas").style.aspectRatio=im.width+"/"+im.height;
+  $("samplePointLabel").hidden=points.length===0;
+  $("samplePoint").replaceChildren(new Option("按编号查看",""),...points.map(p=>new Option(p.id+" · "+categoryName(p.category),p.id)));
+  $("sampleMarks").replaceChildren(...points.map(p=>{
+    const marker=document.createElement("button");
+    marker.type="button"; marker.dataset.id=p.id;
+    marker.style.left=(100*p.x/im.width)+"%"; marker.style.top=(100*p.y/im.height)+"%";
+    marker.style.width=(100*p.bw/im.width)+"%"; marker.style.height=(100*p.bh/im.height)+"%";
+    return marker;
+  }));
+  const c=im.counts, categories=im.category_counts;
+  const keep=c.ok>0&&categories?"（估计 "+(categories.real||0)+" 处画面细节、"+(categories.nondefect||0)+" 处其他非瑕疵）":"";
+  $("sampleCounts").textContent="本图候选估计　1 档约 "+c[1]+" 处，2 档再多 "+c[2]+" 处，3 档再多 "+c[3]+" 处，4 档再多 "+c[4]+" 处。另有 "+c.ask+" 处先问你，"+c.ok+" 处保留"+keep+"。";
+  const source=sampleData.mode==="auto"?"自动估计，未经 Agent 目视确认":points.length?"执行者已目视分级抽样候选":"本图未检出候选";
+  const stale=(S.sample_health?.stale||[]).includes(im.name);
+  $("sampleReview").textContent=(stale?"⚠ 示意已过期（扫描件在取样后换过），请让 Agent 重新运行 sample · ":"")+source+" · 共 "+im.total+" 处候选，抽样 "+points.length+" 处";
+}
+function renderSamples(lv){
+  const im=currentSample(), ready=!!im;
+  $("samplePending").hidden=!station()||ready;
+  // SVG 元素没有 HTML 的 hidden 属性，直接切换属性才能应用 [hidden] 样式。
+  $("scene").toggleAttribute("hidden",ready);
+  $("sceneNote").hidden=ready;
+  if(!EMBED) $("s1sub").textContent=ready?"先看本批扫描的候选位置和原尺寸裁切，再选择处理强度。":sceneIntro;
+  ["projectSample","sampleNote","sampleCounts"].forEach(id=>$(id).hidden=!ready);
+  if(!ready) return;
+  $("sampleMarks").hidden=!ann;
+  Array.from($("sampleMarks").children).forEach((marker,i)=>{
+    const p=im.candidates[i], action=levelAction(p.level,lv);
+    marker.dataset.action=action;
+    marker.hidden=!before&&action==="remove";
+    marker.title=p.id+" · "+categoryName(p.category)+" · "+sampleActions[action][0];
+    marker.setAttribute("aria-label",marker.title);
+  });
+  $("sampleNote").textContent=!im.candidates.length?"本次检测未找到可供抽样的位置。":before?"圆圈标出抽样位置，灰色虚线圈表示本档只列清单。点圈或按编号查看原尺寸裁切。":"修后示意隐藏本档预计去掉的标注，底图仍为原扫描。可按编号查看任一裁切。";
+}
+function openSamplePoint(id){
+  const im=currentSample(), p=im.candidates.find(item=>item.id===id);
+  if(!p) return;
+  $("sampleTitle").textContent=p.id+" · "+categoryName(p.category);
+  $("sampleDetail").textContent=levelName(p.level)+" · "+sampleActions[levelAction(p.level,curLevel()||2)][0]+" · 把握度"+confidenceName[p.confidence]+" · 全图坐标 ("+p.x+", "+p.y+")";
+  $("sampleCrop").src=sampleURL(im,p.crop);
+  $("sampleReason").textContent=p.reason;
+  $("sampleChanged").textContent=p.changed?"Agent 改判。原自动建议为「"+categoryName(p.auto.category)+"」，"+levelName(p.auto.level)+"。":sampleData.mode==="auto"?"自动估计，未经 Agent 目视确认":"执行者目视分级";
+  $("sampleDialog").showModal();
+}
+$("sampleMarks").onclick=e=>{const b=e.target.closest("button[data-id]"); if(b) openSamplePoint(b.dataset.id)};
+$("samplePoint").onchange=e=>{if(e.target.value) openSamplePoint(e.target.value); e.target.value=""};
+$("sampleImage").onchange=e=>{sampleImageIndex=Number(e.target.value); showSampleImage(); renderLevel()};
+function renderLevel(){
+  const n=curLevel(), lv=n||2, d=L[lv];
+  $("s1").classList.toggle("unset",!n); if(document.activeElement!==$("lv")) $("lv").value=lv;
+  document.querySelectorAll("#ticks button").forEach(b=>{const on=+b.dataset.v===n; b.classList.toggle("on",on); b.setAttribute("aria-pressed",on)});
+  $("name").textContent=n?d.name:"还没选（先看 2 标准的说明）"; $("desc").textContent=d.desc; $("scope").textContent=d.scope; $("review").textContent=d.review; $("done").textContent=d.done; $("fit").textContent=d.fit;
+  $("mClean").style.width=d.clean+"%"; $("mCost").style.width=d.cost+"%"; $("mRisk").style.width=d.risk+"%"; $("riskNote").textContent=d.rn;
+  document.querySelectorAll("#defects .mark").forEach(g=>{const l=+g.dataset.l; g.style.opacity=(before||l>lv)?1:0});
+  $("scene").classList.toggle("show",ann);
+  document.querySelectorAll("#ann > g").forEach(g=>{const c=g.dataset.k==="ok"?css("--keep"):g.dataset.k==="ask"?css("--ask"):(+g.dataset.l<=lv?css("--rm"):css("--skip")); g.querySelectorAll(".ring").forEach(r=>r.style.stroke=c)});
+  $("cats").innerHTML=Object.values(CATS).map(([nm,l])=>{const [label,tag]=sampleActions[levelAction(l,lv)]; return `<tr><td>${nm}</td><td style="width:5.5em;text-align:right"><span class="tag t-${tag}">${label}</span></td></tr>`}).join("");
+  renderSamples(lv);
+  renderPlanning(lv);
+  $("bAfter").setAttribute("aria-pressed",!before); $("bBefore").setAttribute("aria-pressed",before); $("bAnn").setAttribute("aria-pressed",ann);
+  const started=station()&&S.started;
+  $("lvHint").textContent=EMBED?(n?"这一张下一轮返工用 "+L[n].name+"。":"选这一张下一轮返工用的档位。"):!n?"还没选：拖动滑杆或点一个档位。拿不准就选 2 标准。":started?`整批默认 ${L[n].name}。已经开始处理，现在改的是之后返工用的档位。`:`已选 ${L[n].name}。在页面上开始处理时，请在②选择执行者。`;
+}
+async function pick(n){n=+n;
+  if(EMBED){embedLv=n; renderLevel(); try{parent.postMessage({dustLevel:n,dustLevelName:LVN[n]},"*")}catch(e){} return}
+  if(station()){if(S.level&&S.level.n===n) return; busy=true; const r=await post("level",{level:{n,name:LVN[n]}}); busy=false; if(r) await load(); else renderLevel(); return}
+  local.level=n; saveLocal(); renderAll();
+}
+$("lv").addEventListener("input",e=>{if(!station()&&!EMBED){local.level=+e.target.value}; pick(e.target.value)});
+$("ticks").onclick=e=>{const b=e.target.closest("button"); if(b) pick(b.dataset.v)};
+$("bAfter").onclick=()=>{before=false; renderLevel()}; $("bBefore").onclick=()=>{before=true; renderLevel()}; $("bAnn").onclick=()=>{ann=!ann; renderLevel()};
+
+// ---------- ② agent, and what to tell it (each family gets the shape of prompt it follows best; see references/agent-prompts.md)
+function shellArg(value){
+  const path=String(value);
+  return /["'$\\`!\r\n]/.test(path)?"'"+path.replace(/'/g,"'\"'\"'")+"'":'"'+path+'"';
+}
+function dustCommand(){
+  if(!station()&&location.protocol!=="file:") return 'python3 "$HOME"/.claude/skills/film-dust-removal/scripts/dust.py';
+  return "python3 "+shellArg(skillDir()+"/scripts/dust.py");
+}
+function skillDir(){if(station()&&S.skill) return S.skill; if(location.protocol==="file:") return decodeURIComponent(location.pathname).replace(/\/assets\/[^\/]*$/,""); return "$HOME/.claude/skills/film-dust-removal"}   // $HOME expands inside the double quotes the prompts put around it; ~ would not
+function revLine(dust,project,attach){
+  const rv=revAg(); if(!rv) return [];
+  const low=station()?S.auto_low:local.autoLow;
+  const file=attach?` --file "复核说明.md" --reviewer ${rv} --mode ${rMode()}${rMode()==="auto"&&low?" --auto-low":""}`:"";
+  return [`- 复核者是 ${AG[rv].n}。首轮处理完成并运行 review 后，运行 ${dust} handoff ${shellArg(project)}${file}。`,
+    ...(attach?["- 把本消息末尾分隔线以下的全文保存为当前目录的「复核说明.md」，再运行上述交接命令。"]:[]),
+    "- 按 NEXT 行动。若提示转贴，把文件路径和复核者名字告诉我。"+(rMode()==="ask"?"我在页面决定采纳哪些意见。":"复核意见自动提交给你返工。")];
+}
+function promptReviewer(k,ex=execAg()){
+  const n=curLevel()||2, lvl=`${n} ${LVN[n]}`, sk=skillDir(), dust=dustCommand(), cont=station(), dir=(local.dir||"").trim()||"<扫描件所在的文件夹>", proj=cont?S.project:dir+"/除尘项目";
+  const exN=ex?AG[ex].n:"（还没选）", ask=rMode()==="ask", low=station()?!!S.auto_low:!!local.autoLow;
+  const cli=`DUST_ROLE=reviewer DUST_AGENT=${k} ${dust}`;
+  const audit=`${cli} audit ${shellArg(proj)}${cont?"":" --claim --mode "+rMode()+(rMode()==="auto"&&low?" --auto-low":"")}`, sug=`${cli} suggest ${shellArg(proj)} --file "复核意见.json"`;
+  const where=[`- 技能：${sk}`,`- 项目：${proj}`+(cont?"":"（执行者建好项目后才有；audit 会等它）"),cont?`- 复查页（我在用）：${location.origin}/`:null,`- 强度：${lvl}；执行者：${exN}`].filter(Boolean);
+  const use=ask?"你的意见会先给我看，我逐条决定采纳哪条。":"我选了“执行者全听复核者的”：你报的会直接被返工，所以只报你确信的；拿不准的标 low"+(low?"（我也让低把握的自动采纳了，所以更要慎重）。":"（低把握的留给我决定）。");
+  const real="真实细节（窗户和水面的高光、飞鸟、星点、桅灯、皮肤水珠、远处小亮点）不是灰尘，不要报。";
+  const T={
+  claude:[`请担任这批底片除尘的复核者：只挑错，不改任何像素。直接开始，不用先给方案。`,``,`背景`,...where,`- ${use}`,``,`做法`,`1. 运行：${audit}（放后台跑）。它会等${exN}处理完，再打印这一轮要看的检查图（修补检查、1:1 搜查图）和报告格式。`,`2. 逐张亲眼看检查图（1:1；平滑区看下面那排加大对比的）。判别标准：${sk}/references/criteria.md。`,`3. 把发现写成一个 JSON 文件，运行：${sug}；全部看完时文件里写 "done": true。`,`4. 再运行 audit：${exN}返工后它会让你复验每一条（fixed / not_fixed / worse），直到它说 ALL ACCEPTED。`,``,`必须做到`,`- 不改像素、不改项目文件，只用 audit 和 suggest。`,`- ${real}`,`- 我拒绝过的同一处，没有新证据就不要再报。`,`- 跟我说你看了几张检查图、报了几处。`],
+  codex:[`任务：担任这批底片除尘的复核者（只挑错，不改像素）。`,`- 技能目录：${sk}。以这里的 AGENTS.md 和 SKILL.md 为准。`,...where.slice(1),`- ${use}`,``,`步骤`,`1. 运行 ${audit}，它会等执行者处理完，再打印检查图的位置和报告格式；之后只照每条命令最后一行 NEXT: 做。`,`2. 逐张看检查图，发现写成 JSON，运行 ${sug}（全部看完时写 "done": true）。`,`3. 再运行 audit 等复验任务，直到 ALL ACCEPTED。命令有时长限制就加 --timeout 5，把情况告诉我，稍后再跑。`,``,`约束`,`- 只用 dust.py audit 和 suggest；把意见 JSON 和中断交接说明写在 项目/复核/ 下（audit 也会在这里生成检查图）。`,`- ${real}对比测试里，自由发挥时最容易把水面、建筑立面、云的高光当成问题。`,`- 拿不准的标 confidence: low；我拒绝过的同一处不要重复报。`,``,`完成标准`,`- 每一轮都 "done": true 收尾；每条复验都给出 fixed / not_fixed / worse。`],
+  gemini:[`背景`,`- 这批底片扫描或翻拍图像正在除尘。执行者是 ${exN}，你担任复核者：只挑错，不改像素。`,...where,`- ${use}`,``,`任务`,`1. 运行 ${audit}。它会等执行者处理完，再打印检查图和报告格式。它如果需要打开本机复查页（127.0.0.1），那是我要的。`,`2. 逐张看检查图，判别标准在 ${sk}/references/criteria.md。`,`3. 发现写成 JSON，运行 ${sug}；全部看完写 "done": true。`,`4. 再运行 audit 等复验任务（fixed / not_fixed / worse），直到 ALL ACCEPTED。`,``,`每轮之后自查`,`- 每个框的坐标都是全图像素（检查图上的刻度就是全图坐标）；`,`- 说出你看了几张检查图。`,``,`约束（最重要，逐条遵守）`,`- 只用 audit 和 suggest，不改任何像素和项目文件。`,`- ${real}对比测试里，Gemini 自由发挥时最常把窗户和水面高光、飞鸟、树梢间的天空当成灰尘。`,`- 拿不准的标 low；我拒绝过的同一处不要重复报。`],
+  deepseek:[`担任底片除尘的复核者（只挑错，不改图）。照下面做：`,`1. 运行：${audit}（会等执行者处理完）`,`2. 逐张看它列出的检查图，把问题写成 JSON，运行：${sug}，看完写 "done": true`,`3. 再运行 audit 等复验，直到 ALL ACCEPTED。等太久就先结束这一轮，我说“继续”再跑。`,``,`规则：`,`- 只用 audit 和 suggest，不改像素。`,`- ${real}`,`- 看不了图片就直接告诉我：复核必须看图，不要假装看过。`,``,...where,`- ${use}`],
+  other:[`任务：担任这批底片除尘的复核者（只挑错，不改像素）。直接开始，不用先给方案。`,`- 技能目录：${sk}。先读这里的 AGENTS.md 和 SKILL.md 里“执行者 + 复核者”一节。`,...where.slice(1),`- ${use}`,``,`步骤`,`1. 运行：${audit}。它会等执行者处理完，再打印检查图的位置和报告格式；之后只照每条命令最后一行 NEXT: 做。`,`2. 逐张亲眼看检查图（1:1；平滑区看下面那排加大对比的），判别标准在 ${sk}/references/criteria.md。`,`3. 把发现写成一个 JSON 文件，运行：${sug}；全部看完时文件里写 "done": true。`,`4. 再运行 audit 等复验任务（fixed / not_fixed / worse），直到它说 ALL ACCEPTED。命令有时长限制就加 --timeout 5，把情况告诉我，稍后再跑。`,``,`约束`,`- 只用 audit 和 suggest；不改像素，不改项目文件（audit 会在 项目/复核/ 下生成检查图，需要这个文件夹的写权限）。`,`- ${real}`,`- 拿不准的标 confidence: low；我拒绝过的同一处不要重复报。`,`- 看不了图片就直接告诉我：复核必须看图，不要假装看过。`,``,`完成标准`,`- 每一轮都 "done": true 收尾；每条复验都给出 fixed / not_fixed / worse；告诉我你看了几张检查图、报了几处。`]};
+  return (T[k]||T.other.map(s=>s.split("DUST_AGENT=other").join("DUST_AGENT="+k)).concat(TIP[k]?[`- ${TIP[k]}`]:[])).concat([
+    `复核会话的每条 dust.py 命令都设置 DUST_ROLE=reviewer 和 DUST_AGENT=${k}。`,
+    `后台启动时，每轮提交后继续 audit 等复验，直到 ALL ACCEPTED。若必须中断，在「${proj}/复核/交回执行者.md」写明轮次、已交的意见、停下的原因及下一步。`]).join("\n");
+}
+const TIP={qwen:"你在 Qoder / QoderWork 里：技能也装在 ~/.qoder/skills。命令需要批准时停下来告诉我，我来点。",grok:"你在 Grok Build（原 Cursor）里：技能也装在 ~/.cursor/skills。命令需要我批准时停下来告诉我，我来点，不要换别的写法绕开。",minimax:"你在 MiniMax Code 里：技能也装在 ~/.agents/skills。run、wait 这种长命令放后台跑，跑完再看输出。",kimi:"你在 Kimi Code 里：技能也装在 ~/.kimi-code/skills。命令有时长限制就把网址给我、结束这一轮，我说“提交了”再继续。",zhipu:"你在 ZCode 里：技能也装在 ~/.zcode/skills。上面的约束逐条遵守，尤其是不要自己写图像处理代码。"};
+function promptFor(k){
+  const n=curLevel()||2, lvl=`${n} ${LVN[n]}`, sk=skillDir(), dust=dustCommand(), cont=station(), proj=cont?S.project:"", dir=(local.dir||"").trim()||"<扫描件所在的文件夹>";
+  const projectArg=shellArg(cont?proj:dir+"/除尘项目");
+  const roles=" --executor "+k+(revAg()?" --reviewer "+revAg()+" --mode "+rMode()+(rMode()==="auto"&&local.autoLow?" --auto-low":""):"");
+  const start=cont?`${dust} status ${projectArg}`:`${dust} new ${shellArg(dir)} --level ${n}${roles}`;
+  const waitShort=`${dust} wait ${projectArg} --timeout 5`;
+  const sample=`DUST_AGENT=${k} ${dust} sample ${projectArg}`;
+  const sampleStep=`   导入后按 NEXT 运行 ${sample}。逐张看原尺寸裁切及增强图，对抽到的每一处写类别、档位、把握度和一句理由，用 ${sample} --file "分级.json" 提交。看不了图时运行 ${sample} --auto，并告诉我此次采用自动估计。已有示意时沿用项目进度。`;
+  const where=cont?[`项目已建好：${proj}`,`复查页（已经开着）：${location.origin}/`]:[`扫描件：${dir}`], wb=where.map(w=>"- "+w);
+  const T={
+  claude:[`请用 film-dust-removal 技能${cont?"接着做这批底片扫描件的除尘":"给这批底片扫描件除尘"}。直接动手，不用先给我方案。`,``,`背景`,`- 技能：${sk}（先读 SKILL.md）`,...wb,`- 强度：${lvl}，我已在页面上选好，不用再问。`,``,`做法`,
+   `1. 运行：${start}`,`2. 之后每一步只照命令输出最后一行 NEXT: 做。run、wait 这种长命令放后台跑（跑完会通知你），不要轮询。`,`3. 我在复查页标“通过”或框出问题后提交，你再按 NEXT 返工。dust.py 会在本机 127.0.0.1 上起一个网页服务来放复查页，这是我要的，照常运行即可（只有这台电脑能访问）。`,...(n>=2?[`4. 2 档起，候选图要两个复核员判断：用 Opus 子代理，派之前先查一下用量。`]:[]),``,
+   `必须做到`,`- 原图只读；不自己写检测或修补代码，像素只由技能脚本改。`,`- 说“没有误伤”之前，先在 1:1 下亲眼看过（平滑区加大对比），并说出看了几处。`,`- 拿不准的、暗色痕迹不要动，留给我裁决。`,`- 完成 = 我在复查站提交“全部通过”，deliver 写出交付说明，每张遮罩外改动为 0。`],
+  codex:[`任务：用 film-dust-removal 技能${cont?"接着完成":"完成"}这批底片扫描件的除尘。`,`- 技能目录：${sk}。以这里的 AGENTS.md 和 SKILL.md 为准；~/.agents/skills 里如果另有一份同名副本（和这里不是同一份），可能是旧的，不要用。`,...wb,`- 强度：${lvl}（我已选好）。`,``,`步骤`,
+   `1. 运行 ${start}，之后只照每条命令最后一行 NEXT: 执行，直到 deliver。`,`2. 我在复查页上审片、标记、提交。dust.py 会在本机 127.0.0.1 上起一个网页服务来放复查页，这是我要的，照常运行即可（只有这台电脑能访问）。`,`3. wait 会一直等到我提交。命令有时长限制的话，把网址给我就结束这一轮；我说“提交了”，你再运行 ${waitShort}`,`4. 复查站在沙箱里起不来，就按输出里给的命令请我批准在沙箱外运行，不要绕过沙箱。`,``,
+   `约束`,`- 像素只能由 dust.py 调用的脚本改。不要另写检测或修补算法去“补漏”：对比测试里，自己加的修补最容易在水面、建筑立面、云的高光上把真实细节当灰尘去掉。`,`- 原图只读；拿不准的和暗色痕迹不动，留给我。`,``,
+   `完成标准（逐条核对后再说完成）`,`- 每张都输出了 "outside masks 0" 和 "verified identical: True"；`,`- 返工后看过每张 mark*.jpg（下排是加大对比的）；`,`- 我在复查站提交“全部通过”后运行 deliver，并如实填写交付说明里的“执行者补充”（包括你在 1:1 下实际看过几处）。`],
+  gemini:[`背景`,`- 这是一批底片扫描或翻拍图像，要去掉灰尘、毛发、划痕，不能伤到真实细节。`,`- 技能目录：${sk}；入口是 scripts/dust.py，判别标准在 references/criteria.md。`,...wb,`- 强度：${lvl}（我已在页面上选好）。`,``,`任务`,
+   `1. 运行 ${start}`,`2. 之后每一步只照命令输出最后一行 NEXT: 做，直到 deliver。`,`3. 我在复查页上审片并提交。dust.py 会在本机 127.0.0.1 上起一个网页服务来放复查页，这是我要的，照常运行即可（只有这台电脑能访问）。需要批准的命令，我会在反重力里点批准。`,`4. wait 等不了那么久的话，把网址给我就结束这一轮；我说“提交了”，你再运行 ${waitShort}`,``,
+   `每步之后自查`,`- run 的输出里每张都有 "outside masks 0" 和 "verified identical: True"；`,`- 返工后逐张看 mark*.jpg（下排是加大对比的），并说出看了几处。`,``,
+   `约束（最重要，逐条遵守）`,`- 只让 dust.py 和它调用的脚本改像素；不要自己写检测、修补或“再清一遍”的代码。对比测试里自由发挥时，把窗户和水面的高光、天上的飞鸟、树梢间露出的天空、船体锈迹当灰尘去掉的情况最多。`,`- 原图只读；拿不准的和暗色痕迹都不动，留给我裁决。`,`- 没有在 1:1 下亲眼看过，不要说“没有误伤”。`],
+  deepseek:[`用 film-dust-removal 技能给底片扫描件除尘${cont?"（项目已建好，接着做）":""}。照下面做：`,`1. 运行：${start}`,`2. 每条命令最后一行是 NEXT:，照它做下一步，直到 deliver。`,`3. 我在复查页上审片并提交（dust.py 会在本机 127.0.0.1 上起一个网页服务来放复查页，这是我要的，照常运行即可（只有这台电脑能访问））。wait 等太久的话先结束这一轮，我说“提交了”你再运行：${waitShort}`,``,
+   `规则：`,`- 只运行技能里的脚本，不要自己写图像处理代码。`,`- 原图只读；拿不准的不修。`,`- 看不了图片就直接告诉我，看图的步骤交给我在复查站做，不要假装看过。`,``,`技能目录：${sk}`,...where,`强度：${lvl}（已选好）`],
+ other:[`请用 film-dust-removal 技能${cont?"接着做这批底片扫描件的除尘":"给这批底片扫描件除尘"}。直接开始，不用先给方案。`,``,`背景`,`- 技能目录：${sk}。先读这里的 AGENTS.md（最短的总说明），再读 SKILL.md 的“最短路径”和“判别标准”。`,...wb,`- 强度：${lvl}（我已在页面上选好，不用再问）。`,``,`做法`,`1. 运行：DUST_AGENT=other ${start}`,`2. 之后每一步只照命令输出最后一行 NEXT: 做，直到 deliver。每条 dust.py 命令前都加 DUST_AGENT=other（它靠这个认出是你在做）。`,`3. 它会在本机 127.0.0.1 上起一个网页服务放复查页，这是我要的。我在复查页上审片、标记、提交。`,`4. wait 会一直等到我提交。你的命令有时长限制的话，把网址给我就结束这一轮；我说“提交了”，你再运行 DUST_AGENT=other ${waitShort}`,`5. 沙箱不让起本机服务、或不让写项目文件夹时，把输出里给的命令告诉我，由我在沙箱外运行，不要绕开。`,``,`约束`,`- 像素只能由 dust.py 调用的脚本改。不要自己写检测或修补代码去“补漏”：对比测试里，各家模型自由发挥时都把真实细节（高光、飞鸟、水面、建筑立面）当灰尘去掉过。`,`- 原图只读；拿不准的和暗色痕迹都不动，留给我。`,`- 看不了图片就直接说，看图的步骤交给我在复查页做，不要假装看过。`,``,`完成标准（逐条核对后再说完成）`,`- 每张都输出了 "outside masks 0" 和 "verified identical: True"；`,`- 返工后看过每张 mark*.jpg（下排是加大对比的），或明说看不了；`,`- 我在复查站提交“全部通过”后运行 deliver，并如实填写交付说明里的“执行者补充”。`]}
+  const steps=T[k]||T.other.map(s=>s.split("DUST_AGENT=other").join("DUST_AGENT="+k)).concat(TIP[k]?[`- ${TIP[k]}`]:[]);
+  const native={
+    claude:"Claude 桌面预览工具可用时，用 preview_start 打开复查站网址，留在对话右侧。",
+    codex:"Codex 桌面会话有可见的内置浏览器时，用它把复查站打开在对话右侧（iab，visible: true）。",
+    gemini:"反重力 IDE 会话可用 Simple Browser 时，在右侧分栏打开复查站。其他界面若只有 /browser 的独立 Chrome，就沿用项目的右侧窗口。",
+    grok:"用内置的 browser_navigate 打开复查站，position 设为 side。",
+    zhipu:"会话可操作 ZCode 工作台时，在右侧显示内置浏览器面板，导航到复查站网址。",
+    other:"如果宿主是 VS Code Copilot，用 open_browser_page 或 Simple Browser 在右侧分栏打开复查站。TRAE SOLO 可用本机预览工具时，在侧栏打开复查站。"
+  };
+  const host=native[k];
+  const panelProject=cont?proj:dir+"/除尘项目";
+  const openHelp="dust.py 默认自动打开项目独立的右侧复查窗口。每次 wait 返回后保持原页，页面会自动刷新；无图形会话时把命令输出的链接给我。";
+  const nativeHelp=host?[host+(cont?" 接续当前复查页；":" 确认可用时，首次 new 前设置 DUST_PANEL=off；")+"打开成功后运行 "+dust+" panel "+shellArg(panelProject)+" --off。若内置工具失败，取消 DUST_PANEL=off 后运行 "+dust+" panel "+shellArg(panelProject)+" --on。"]:[];
+  steps.splice(steps.findIndex(line=>line.startsWith("1. ")),0,openHelp,...nativeHelp);
+  steps.splice(steps.findIndex(line=>line.startsWith("1. "))+1,0,sampleStep);
+  const text=steps.join("\n");
+  if(!revAg()) return text;
+  const attach=!cont||!reviewerPromptSaved();
+  const lines=revLine(`DUST_AGENT=${k} ${dust}`,cont?proj:dir+"/除尘项目",attach);
+  if(attach) lines.push("", "----- 复核者的话 -----",promptReviewer(revAg(),k));
+  return [text,"",...lines].join("\n");
+}
+const WHY={other:"其他 Agent：不依赖任何一家的特性，写全背景、步骤、约束和完成标准；用 DUST_AGENT=other 让脚本认出它；看不了图就直说。",claude:"Claude：说清“直接动手”和完成标准，长任务放后台，派子代理前查用量。",codex:"Codex：任务、约束、完成标准分开写，明确怎么验证；点名用哪份技能，防止用到旧副本。",gemini:"Gemini：背景在前、任务居中、约束放最后（放前面的否定约束容易被忽略），每步带自查。",deepseek:"DeepSeek：指令都放在这一条消息里，短而有编号；不默认它能看图。",qwen:"Qoder · 通义：用通用交代（背景、步骤、约束、完成标准写全），用 DUST_AGENT=qwen 让脚本认出它；技能也链进了 ~/.qoder/skills。",grok:"Grok Build（原 Cursor）：通用交代；它跑命令常要你批准，交代里让它停下等你点，不许绕开；技能也链进了 ~/.cursor/skills。",minimax:"MiniMax Code：通用交代，长命令放后台；它从 ~/.agents/skills 读技能。",kimi:"Kimi Code：通用交代；命令有时长限制时先给网址再结束这一轮；技能也链进了 ~/.kimi-code/skills。",zhipu:"ZCode · 智谱 GLM：通用交代，约束放在最后逐条写；技能也链进了 ~/.zcode/skills。"};
+function renderAgents(){
+  const n=curLevel(), r=running(), ex=execAg(), started=begun();
+  $("agentCards").innerHTML=Object.keys(AG).map(k=>{const b=k===ex?(station()?(k===r||!r?"在做":"已交给它"):"已选"):(!ex&&k===r?"正在等你":"");
+    return `<button class="ag${k===ex?" on":""}" role="radio" aria-checked="${k===ex}" data-ag="${k}" aria-disabled="${!n}" style="--c:${AG[k].acc}">${art(k)?`<img alt="" src="agents/${k}-chip.png">`:'<span class="agx" aria-hidden="true">⋯</span>'}<span class="agn">${AG[k].n}${k===r?'<i class="run" title="正在运行这个页面的 Agent"></i>':""}</span><span class="ags">${AG[k].sub}</span>${b?`<span class="agb">${b}</span>`:""}</button>`}).join("");
+  $("s2sub").textContent=!n?"先在上面选好强度。":station()?(started?"已经开始了。要把后面的返工交给别的 Agent，点它。":`点一个，就按 ${n} ${LVN[n]} 开始${r?`（${AG[r].n} 正在等你点）`:""}。个别图想单独调档，先在下面③的卡片上改。`):"点一个：页面会生成交代它的话，复制后发给它。";
+  $("dirRow").hidden=station()||(API&&!tried); if(document.activeElement!==$("dir")) $("dir").value=local.dir||"";
+  if(!pTab) pTab=curAgent(); $("pTabs").innerHTML=Object.keys(AG).map(k=>`<button role="tab" aria-selected="${k===pTab}" data-pt="${k}">${AG[k].n}</button>`).join("");
+  $("pWhy").textContent=WHY[pTab]; $("pText").textContent=promptFor(pTab);
+  renderReviewer();
+}
+$("pTabs").onclick=e=>{const b=e.target.closest("[data-pt]"); if(b){pTab=b.dataset.pt; $("pCopied").textContent=""; renderAgents()}};
+// ---------- ② the reviewer, and how its findings are used
+function renderReviewer(){
+  const rv=revAg(), ex=execAg(), m=rMode(), A=(station()&&S.audit)||{};
+  $("revCards").innerHTML=[["none","不要复核"]].concat(Object.keys(AG).map(k=>[k,AG[k].n])).map(([k,n])=>{const on=k==="none"?!rv:rv===k;
+    return `<button class="rv${on?" on":""}" role="radio" aria-checked="${on}" data-rv="${k}" style="--c:${k==="none"?"#8a8a92":AG[k].acc}">${k==="none"?'<span class="rvx">—</span>':art(k)?`<img alt="" src="agents/${k}-chip.png">`:'<span class="rvx">⋯</span>'}<span>${n}</span>${k!=="none"&&k===ex?'<i class="same">同执行者</i>':""}${on&&A.status==="reviewing"?'<i class="same" style="color:var(--sugc)">复核中</i>':""}</button>`}).join("");
+  document.querySelectorAll("input[name=rmode]").forEach(r=>{r.checked=r.value===m; r.disabled=!rv});
+  $("autoLow").checked=station()?!!S.auto_low:!!local.autoLow; $("lowRow").hidden=m!=="auto"||!rv;
+  $("revSub").textContent=!rv?"不选也行：只有执行者，由你直接验收。":rv===ex?"复核者和执行者是同一家：要由执行者交给独立的复核对话。":`${AG[rv].n} 只挑错、不改图，它的意见会出现在③和对比页里（粉色框），`+(m==="ask"?"由你逐条决定。":"直接交给执行者返工。");
+}
+$("revCards").onclick=async e=>{const b=e.target.closest("[data-rv]"); if(!b) return; const k=b.dataset.rv==="none"?null:b.dataset.rv; if(k===revAg()) return;
+  if(station()){busy=true; const r=await post("reviewer",{agent:k}); busy=false; if(!r) return; await load()} else {local.reviewer=k; saveLocal(); renderAll()}
+  if(k){await intro(k,"担任复核 · 只挑错，不改图",1800); renderAll()}};
+async function setMode(m,low){if(m==="auto"&&rMode()!=="auto"&&!(await ask("从复核者的下一轮起，它的意见不再问你，直接交给执行者返工，返工后它自动复验（连续最多 3 轮，之后交给你）。已经在等你决定的意见仍由你决定。最后仍由你验收。确定？","就这样","取消"))){renderReviewer(); return}
+  if(station()){busy=true; await post("mode",{mode:m,auto_low:low}); busy=false; await load()} else {local.mode=m; local.autoLow=low; saveLocal(); renderAll()}}
+document.querySelectorAll("input[name=rmode]").forEach(r=>r.onchange=()=>setMode(r.value,$("autoLow").checked));
+$("autoLow").onchange=e=>setMode(rMode(),e.target.checked);
+$("dir").oninput=e=>{local.dir=e.target.value; saveLocal(); $("pText").textContent=promptFor(pTab); renderHandover()};
+async function copyText(t,el){try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement("textarea"); a.value=t; document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove()} $(el).textContent="已复制"; setTimeout(()=>$(el).textContent="",2500)}
+$("pCopy").onclick=()=>copyText($("pText").textContent,"pCopied"); $("hoCopy").onclick=()=>copyText($("hoPrompt").textContent,"hoCopied"); $("rhCopy").onclick=()=>copyText($("rhPrompt").textContent,"rhCopied");
+$("agentCards").onclick=async e=>{const b=e.target.closest("button[data-ag]"); if(!b) return; const k=b.dataset.ag, n=curLevel();
+  if(!n){$("lvHint").textContent="先选一个强度档位，再选由谁来做。"; $("s1").scrollIntoView({behavior:"smooth"}); return}
+  if(station()){
+    if(!S.started){busy=true; const r=await post("start",{agent:k}); busy=false; if(!r) return}
+    else if(k!==execAg()){const r0=running(); if(!(await ask(`把后面的工作交给 ${AG[k].n}？${r0&&r0!==k?AG[r0].n+" 会停下。":""}页面会给出交代它的话，复制后粘贴到 ${AG[k].n} 的对话里。`,"交给它","取消"))) return; busy=true; const r=await post("executor",{agent:k}); busy=false; if(!r) return}
+    await load();
+  } else {local.agent=k; saveLocal(); renderAll()}
+  await intro(k, station()?(S.started&&k===running()?`按 ${n} ${LVN[n]} 开始处理`:k===running()?`按 ${n} ${LVN[n]} 开始处理`:`接手这批除尘 · 强度 ${n} ${LVN[n]}`):`交代它按 ${n} ${LVN[n]} 除尘`);
+  setFold("s1",true); setFold("s2",true); autoFolded=true; renderAll(); $("s3").scrollIntoView({behavior:"smooth"});
+};
+function intro(k,sub,dur){if(!art(k)) return Promise.resolve(); return new Promise(res=>{
+  const box=$("intro"), v=box.querySelector("video"), im=box.querySelector("img"); introOn=true; let done=false;
+  $("introName").textContent=AG[k].n; $("introSub").textContent=sub; box.style.setProperty("--c",AG[k].acc); im.src="agents/"+k+".jpg"; v.hidden=true; box.hidden=false;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>box.classList.add("on")));
+  const finish=()=>{if(done) return; done=true; removeEventListener("keydown",kd); box.classList.remove("on"); setTimeout(()=>{box.hidden=true; v.pause(); v.removeAttribute("src"); v.load(); introOn=false; res()},450)};
+  const kd=e=>{if(["Escape","Enter"," "].includes(e.key)){e.preventDefault(); finish()}}; addEventListener("keydown",kd); box.onclick=finish;
+  if(RM.matches){setTimeout(finish,1500); return}
+  v.onplaying=()=>{v.hidden=false}; v.src="agents/"+k+".mp4"; v.play().catch(()=>{}); setTimeout(finish,dur||3400);
+})}
+
+// ---------- ③ review
+function renderHandover(){
+  const ex=execAg(), r=running(); let show=false, t="", x="";
+  if(station()&&ex&&r&&ex!==r){show=true; t=`已交给 ${AG[ex].n}`; x=`把下面这段话粘贴到 ${AG[ex].n} 的对话里，它会从当前进度接着做。${AG[r].n} 已收到交接请求。旧任务会在处理区块和发布前核对执行权。`}
+  else if(station()&&ex&&ex!==r&&revAg()&&!S.handoff&&!begun()&&!S.batch?.images?.some(i=>!i.pending)){show=true; t=`交给执行者 ${AG[ex].n}`; x="复制这一段给执行者，它会在首轮结束后交给复核者。"}
+  else if(!station()&&!EMBED&&ex){show=true; t=`交给 ${AG[ex].n}`; x=`把下面这段话粘贴到 ${AG[ex].n} 的对话里。它会建好项目，再给你一个本机网址：那一页是这里的在线版，能看进度和复查。`}
+  $("handover").hidden=!show; if(show){$("hoTitle").textContent=t; $("hoText").textContent=x; $("hoPrompt").textContent=promptFor(ex)}
+  const rv=revAg(), backup=$("revHandover"); backup.hidden=!rv||EMBED;
+  if(backup.dataset.reviewer!==(rv||"")) backup.open=false;
+  backup.dataset.reviewer=rv||"";
+  if(rv){$("rhTitle").textContent=`手动转贴给 ${AG[rv].n}（备用）`; $("rhText").textContent=`新开一个 ${AG[rv].n} 对话，把下面这段话粘贴进去。它会等执行者处理完再开始挑错；它的意见出现在下面的卡片和对比页里（粉色框）。`+(rv===execAg()?"（和执行者是同一家，也要另开一个对话。）":""); $("rhPrompt").textContent=promptReviewer(rv)}
+}
+function sugLine(n){const G=sugsOf(n); if(!G.length) return ""; const u=undecided(G).length, acc=G.filter(g=>g.decision==="accept").length, rej=G.filter(g=>g.decision==="reject").length, rc=G.filter(g=>g.recheck), ok=rc.filter(g=>g.recheck.verdict==="fixed").length;
+  const man=G.filter(g=>g.state==="manual").length;
+  return `<div class="sug">复核意见 ${G.length} 条${u?` · <b>待你决定 ${u}</b>`:""}${acc?` · 采纳 ${acc}`:""}${man?` · 执行者手工处理中 ${man}`:""}${rej?` · 不采纳 ${rej}`:""}${rc.length?` · 复验：已解决 ${ok}${rc.length-ok?"，未解决 "+(rc.length-ok):""}`:""}${u?` <button data-sa="${esc(n)}" title="这张图所有待决定的复核意见都交给执行者">全部采纳</button><button data-sr="${esc(n)}">全部不采纳</button>`:""}</div>`}
+function auditText(){const rv=revAg(); if(!station()||!rv) return ""; const A=S.audit||{}, nm=AG[rv].n, G=allSugs(), u=undecided(G).length, ex=execAg(), exN=ex?AG[ex].n:"执行者";
+  const reck=G.filter(g=>g.state==="done"&&!g.recheck).length, man=G.filter(g=>g.state==="manual").length, waitRw=(S.submit_rev||0)>(S.reworked_rev||0)&&S.auto_at&&S.auto_at>=(S.submitted_at||"");
+  if(S.handoff?.manual&&S.progress?.reviewer_alive===false) return S.handoff.manual+" 请查看执行者给出的转贴说明。";
+  if(S.progress?.reviewer_alive===false&&S.handoff?.pid&&(!A.round||A.status==="reviewing"))return "复核进程已退出，等待重新启动或手动接手。";
+  if(A.status==="reviewing") return `复核者 ${nm} 正在看第 ${A.round} 轮。`;
+  if(!A.round||A.by!==rv){
+    if(S.handoff&&S.handoff.manual) return `请按执行者给出的说明，将复核文件转贴给 ${nm}。`;
+    return S.handoff?`复核任务已交给 ${nm}，等待它打开检查图。`:`首轮处理完成后，${exN} 会把复核任务交给 ${nm}。`;
+  }
+  let t=`复核者 ${nm} 第 ${A.round} 轮看完了`+(A.capped?"（自动返工已连续 3 轮，剩下的交给你决定）":"")+(u?`：有 ${u} 条意见等你决定（卡片上“全部采纳 / 全部不采纳”，或打开对比看粉色框逐条定）。`:"。");
+  if(waitRw) t+=` 它的意见已自动交给 ${exN}，等它返工（${exN} 的对话如果停了，跟它说“继续”）。`;
+  else if(reck) t+=` ${exN} 返工完了 ${reck} 条，等复核者复验。执行者会通过 wait 查看交回或重启提示。`;
+  if(man) t+=` 有 ${man} 条自动返工做不了，交给 ${exN} 手工处理。`;
+  return t}
+function renderReview(){
+  if(!station()){$("grid").innerHTML=""; $("round").textContent=""; $("prog").textContent=""; $("todo").textContent=""; document.querySelector("header .bar").hidden=true; $("bSubmit").hidden=true;
+    const N=$("note"); N.className=""; N.textContent=API?"没有连上复查服务。这个页面要由 Agent 打开（请让它重新运行 dust.py review）。":"这是离线打开的页面，不能复查：选好强度和 Agent 后，把交代的话发给它。它建好项目后会给你一个本机网址，那一页能看进度和复查。"; $("s3sub").textContent=""; return}
+  document.querySelector("header .bar").hidden=false;
+  const imgs=S.batch.images, st=S.images||{}; let np=0,nf=0;
+  const lvSel=(i,s,frozen)=>frozen?`<div class="meta">强度：${s.level||(S.level&&S.level.n)||"?"} ${LVN[s.level||(S.level&&S.level.n)]||""}（已开始，复查时可改）</div>`:`<select data-lv="${esc(i.name)}" aria-label="${esc(i.name)} 的强度" title="这一张用的档位"><option value="">强度：跟随整批${S.level?"（"+S.level.n+" "+S.level.name+"）":""}</option>${[1,2,3,4].map(l=>`<option value="${l}" ${s.level===l?"selected":""}>强度：${l} ${LVN[l]}（仅这张）</option>`).join("")}</select>`;
+  $("grid").innerHTML=imgs.map(i=>{const s=st[i.name]||{}, v=s.verdict||"", n=(s.marks||[]).filter(m=>!m.old).length, o=(s.marks||[]).filter(m=>m.old).length, href="imgs/"+encodeURIComponent(i.name)+"/index.html"; if(v==="pass")np++; if(v==="fix")nf++;
+    const pg=S.progress||{}, busyNow=begun()&&pg.stage==="processing"&&pg.image===i.name;
+    if(i.pending) return `<div class="ic"><span class="thumb"><img loading="lazy" alt="${esc(i.name)} 缩略图" src="${esc(i.thumb||"")}"><span class="chip wait">${begun()?(busyNow?"正在处理…":"排队中"):"待处理"}</span></span><div class="ib"><div class="name">${esc(i.name)}</div><div class="meta">${i.width}×${i.height}</div><div class="imageProgress" data-progress="${esc(i.name)}"></div>${lvSel(i,s,!!S.started)}</div></div>`;
+    return `<div class="ic ${v}"><a class="thumb" href="${href}" title="打开对比"><img loading="lazy" alt="${esc(i.name)} 修后缩略图" src="imgs/${encodeURIComponent(i.name)}/t/a/${i.levels-1}/0_0.jpg?${encodeURIComponent(i.built)}"><span class="chip ${v}">${v==="pass"?"✓ 通过":v==="fix"?"✗ 需返修":"未看"}</span>${s.reworked&&!v?'<span class="chip re">已返工，请再看</span>':""}</a>
+      <div class="ib"><div class="name">${esc(i.name)}</div><div class="meta">${i.width}×${i.height} · <span title="修补过的位置，相邻的合并成一处；对比页按 N 逐处查看">修补区域 ${i.regions} 个</span>${n?" · <b style='color:var(--fix)'>我的标记 "+n+"</b>":""}${o?" · 上一轮标记 "+o+"（对比页里写着每处怎么处理的）":""}</div><div class="imageProgress" data-progress="${esc(i.name)}"></div>${sugLine(i.name)}${lvSel(i,s,false)}
+      <div class="acts"><a href="${href}">打开对比</a><button class="p" aria-pressed="${v==="pass"}" data-n="${esc(i.name)}" data-v="pass">✓ 通过</button><button class="f" aria-pressed="${v==="fix"}" data-n="${esc(i.name)}" data-v="fix">✗ 返修</button></div></div></div>`}).join("")||'<div class="mute">这一批还没有图片。</div>';
+  const T=imgs.length||1, nPend=imgs.filter(i=>i.pending).length, ready=imgs.length-nPend; $("barP").style.width=(100*np/T)+"%"; $("barF").style.width=(100*nf/T)+"%";
+  $("prog").textContent=ready?`已看 ${np+nf}/${ready}`:""; $("round").textContent=ready?"第 "+S.round+" 轮":"";
+  const left=imgs.filter(i=>!i.pending&&!(st[i.name]||{}).verdict).length, sub=S.submitted_round>=S.round; $("todo").className=S.dirty?"dirty":""; $("todo").textContent=S.dirty?"有未提交的更改":(left?`待看 ${left} 张`:"");
+  $("bSubmit").hidden=!ready; $("bSubmit").textContent=sub&&!S.dirty?"重新提交":"提交给 Agent"; $("bSubmit").classList.toggle("ready",ready&&!left&&(!sub||S.dirty));
+  $("auditNote").textContent=auditText();
+  const N=$("note"); N.className="";
+  if(nPend===imgs.length&&!begun()){N.textContent="选好强度、点了由谁来做之后，这里显示处理进度；处理完就在这里逐张复查。"; $("s3sub").textContent="还没开始"; return}
+  if(nPend){const pg=S.progress||{}, at=pg.at?`（${pg.at}）`:""; N.className="warn"; N.textContent=(pg.stage==="processing"?`正在处理 ${pg.image}（第 ${pg.i}/${pg.n} 张）${at}。`:pg.stage==="candidates"?`等纹理区候选的复核结果${at}：${(pg.images||[]).join("、")}。`:pg.stage==="pages"?`正在生成复查页：${pg.image}${at}。`:`已开始（${S.started||""}），等 Agent 接手处理。`)+` 还剩 ${nPend} 张；处理完的会出现在下面，可以先去做别的。`; $("s3sub").textContent="处理中"; if(nPend===imgs.length) return}
+  $("s3sub").textContent="逐张点“打开对比”：左修前、右修后，可放大到 800%，逐处查看修补位置并标记问题。没问题的点“通过”，有问题的框出来；看完点右上角“提交给 Agent”。";
+  if(sub&&!nPend){const all=np===imgs.length&&imgs.length; N.className=all&&!S.review_pending?"done":"warn"; N.textContent=all&&S.review_pending?"已提交全部通过，当前轮复核仍待完成。可在②取消复核，或重新提交时明确结束复核。":all?"已提交：全部通过。可以回到对话，告诉 Agent 收尾交付。":`第 ${S.round} 轮已于 ${S.submitted_at} 提交。回到对话即可，Agent 会按标记返工；返工完这里会出现“已返工，请再看”。改了主意可以修改后再提交一次。`}
+  else if(!nPend) N.textContent=left?`还有 ${left} 张没看。`:"都看过了：点右上角“提交给 Agent”。";
+}
+$("grid").addEventListener("click",async e=>{const b=e.target.closest("button[data-sa],button[data-sr]"); if(!b) return; const n=b.dataset.sa||b.dataset.sr, ids=undecided(sugsOf(n)).map(g=>g.id);
+  busy=true; await post("suggestion",{name:n,ids,decision:b.dataset.sa?"accept":"reject"}); busy=false; load()});
+$("grid").onclick=async e=>{const b=e.target.closest("button[data-n]"); if(!b) return; const n=b.dataset.n, s=(S.images||{})[n]||{}, act=(s.marks||[]).filter(m=>!m.old).length; let v=b.dataset.v; if(s.verdict===v) v=null;
+  if(v==="pass"&&act){await tell("这张有 "+act+" 个标记。打开对比删掉标记后再标通过，或保持“返修”。"); return}
+  const qa=sugsOf(n).filter(g=>g.state==="open"&&g.decision==="accept").length; if(v==="pass"&&qa){await tell("这张有 "+qa+" 条已采纳的复核意见要返工。打开对比把它们改成“不采纳”，再标通过。"); return}
+  if(v==="fix"&&!act&&!sugsOf(n).some(g=>g.state==="open"&&g.decision==="accept")&&!(await ask("这张还没有框出问题位置。只标“返修”的话执行者不知道修哪里，建议先打开对比做标记。仍然只标返修？","仍然标返修","去做标记"))) return;
+  busy=true; await post("image",{name:n,verdict:v,built:(S.batch.images.find(i=>i.name===n)||{}).built}); busy=false; load()};
+$("grid").onchange=async e=>{const el=e.target.closest("select[data-lv]"); if(!el) return; const n=el.dataset.lv, s=(S.images||{})[n]||{}; busy=true; await post("image",{name:n,verdict:s.verdict||null,level:+el.value||null}); busy=false; load()};
+$("bSubmit").onclick=async()=>{const imgs=S.batch.images, st=S.images||{}, un=imgs.filter(i=>!(st[i.name]||{}).verdict).length, nomark=imgs.filter(i=>{const s=st[i.name]||{}; return s.verdict==="fix"&&!(s.marks||[]).some(m=>!m.old)&&!sugsOf(i.name).some(g=>g.state==="open"&&g.decision==="accept")}).length;
+  let m="把这一轮的结论交给 Agent？"; if(un) m=`还有 ${un} 张没看，它们这一轮不处理。\n`+m; if(nomark) m=`有 ${nomark} 张标了返修但没有框出位置。\n`+m;
+  const ud=undecided(allSugs()).length, qa=allSugs().filter(g=>g.state==="open"&&g.decision==="accept").length;
+  if(qa) m=`你采纳的 ${qa} 条复核意见会一起交给执行者。\n`+m; if(ud) m=`复核者还有 ${ud} 条意见你没决定：没决定的不会交给执行者。\n`+m;
+  if(revAg()&&(S.audit||{}).status==="reviewing") m=`复核者还在看（第 ${S.audit.round} 轮），它之后的意见会再出现在这里。\n`+m;
+  if(!(await ask(m,"提交","再看看"))) return;
+  let skip=false;
+  if(revAg()&&S.review_pending&&S.batch.images.length&&S.batch.images.every(i=>!i.pending&&S.images[i.name]?.verdict==="pass")){
+    skip=await ask("复核者尚未完成本轮检查。要结束本项目的复核，按你的通过结论直接交付吗？","结束复核并验收","继续等待复核",true);
+  }
+  busy=true; const r=await post("submit",{skip_review:skip,reviewer:revAg()}); busy=false; await load(); if(r&&r.ok) $("s3").scrollIntoView({behavior:"smooth"})};
+
+// ---------- folding and the step pills
+function setFold(id,f){$(id).classList.toggle("folded",f); const b=$(id).querySelector(".fold"); if(b){b.textContent=f?"展开":"收起"; b.setAttribute("aria-expanded",!f)}}
+document.querySelectorAll(".fold").forEach(b=>b.onclick=()=>setFold(b.dataset.fold,!$(b.dataset.fold).classList.contains("folded")));
+$("steps").onclick=e=>{const b=e.target.closest("[data-go]"); if(!b) return; setFold(b.dataset.go,false); $(b.dataset.go).scrollIntoView({behavior:"smooth"})};
+function renderPills(){const n=curLevel(), ex=execAg(), r=running(); $("pLv").textContent=n?n+" "+LVN[n]:"未选"; $("pAg").textContent=(ex?AG[ex].n:(r?AG[r].n+"（等你点）":"未选"))+(revAg()?" · 复核 "+AG[revAg()].n.split(" · ")[0]:"");
+  const imgs=station()?S.batch.images:[], ready=imgs.filter(i=>!i.pending).length, st=(S&&S.images)||{}, seen=imgs.filter(i=>!i.pending&&(st[i.name]||{}).verdict).length; $("pRv").textContent=!station()?"—":ready?`已看 ${seen}/${ready}`:((S.started||S.progress?.phase==="process")?"处理中":"等开始")}
+
+// ---------- look: character, colour, background
+let lastLook="", blinkT=0;
+function scheduleBlink(){clearTimeout(blinkT); if(!(UI.bg&&UI.motion==="blink")||RM.matches) return; blinkT=setTimeout(()=>{const v=$("bgv"); if(!document.hidden&&!introOn&&v.readyState>=2){v.currentTime=0; v.play().catch(()=>{})} scheduleBlink()},7000+Math.random()*9000)}
+function applyUI(){
+  if(EMBED) return;
+  $("oPanel").checked=UI.panel!==false;
+  const a=curAgent(), rev=station()&&!!S.started; document.documentElement.style.setProperty("--acc",AG[a].acc);
+  const key=[a,UI.bg,UI.motion,UI.op,rev,RM.matches].join("|"); if(key===lastLook) return; lastLook=key;
+  const bx=$("bgx"), v=$("bgv"), im=bx.querySelector("img"); bx.hidden=!UI.bg||!art(a); bx.style.opacity=UI.op/100*(rev?.5:1);
+  if(UI.bg&&art(a)){if(im.dataset.a!==a){im.dataset.a=a; im.src="agents/"+a+".jpg"}
+    const mo=RM.matches?"off":(UI.motion||"off");
+    if(mo!=="off"){if(v.dataset.a!==a){v.dataset.a=a; v.poster="agents/"+a+".jpg"; v.src="agents/"+a+".mp4"} v.loop=mo==="loop"; v.hidden=false; if(mo==="loop"){if(!document.hidden) v.play().catch(()=>{})} else {v.pause(); scheduleBlink()}}
+    else {v.pause(); v.hidden=true; clearTimeout(blinkT)}}
+  else {v.pause(); clearTimeout(blinkT)}
+  $("oBg").checked=!!UI.bg; $("oMo").value=UI.motion||"off"; $("oMo").disabled=!UI.bg||RM.matches; $("oOp").value=UI.op; $("oOp").disabled=!UI.bg; $("oOpV").textContent=UI.op+"%"; $("oAuto").checked=UI.agent==="auto";
+  $("oAg").innerHTML=Object.keys(AG).filter(art).map(k=>`<button aria-pressed="${UI.agent===k}" data-oa="${k}" title="固定用 ${AG[k].n} 的角色"><img alt="${AG[k].n}" src="agents/${k}-chip.png"></button>`).join("");
+}
+let pendingUI={},savingUI=false;
+function setUI(ch){
+  Object.assign(UI,ch);
+  try{localStorage.setItem("dustUI",JSON.stringify(UI))}catch(e){}
+  applyUI(); renderAgents();
+  if(station()){
+    Object.assign(pendingUI,ch);
+    clearTimeout(setUI.t);
+    const persist=async()=>{
+      if(savingUI)return;
+      const patch=pendingUI;pendingUI={};savingUI=true;
+      try{await post("ui",patch)}finally{savingUI=false;if(Object.keys(pendingUI).length)setUI.t=setTimeout(persist,50)}
+    };
+    if("panel" in ch) persist();  // 用户关掉弹窗后可能马上关闭窗口，立即送出这个选择。
+    else setUI.t=setTimeout(persist,100);
+  }
+}
+$("bgBtn").onclick=()=>{const p=$("bgPop"); p.hidden=!p.hidden; $("bgBtn").setAttribute("aria-expanded",!p.hidden)};
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("bgPop").hidden){$("bgPop").hidden=true; $("bgBtn").setAttribute("aria-expanded","false"); $("bgBtn").focus()}});
+$("oPanel").onchange=e=>setUI({panel:e.target.checked}); $("oBg").onchange=e=>setUI({bg:e.target.checked}); $("oMo").onchange=e=>setUI({motion:e.target.value==="off"?false:e.target.value}); $("oOp").oninput=e=>setUI({op:+e.target.value});
+$("oAuto").onchange=e=>setUI({agent:e.target.checked?"auto":curAgent()}); $("oAg").onclick=e=>{const b=e.target.closest("[data-oa]"); if(b) setUI({agent:b.dataset.oa})};
+document.addEventListener("visibilitychange",()=>{const v=$("bgv"); if(document.hidden) v.pause(); else if(UI.bg&&UI.motion==="loop"&&!RM.matches&&!v.hidden) v.play().catch(()=>{})});
+
+// 项目监看只更新文本与进度。用户展开设置、编辑标记时也能收到新进度。
+let lastPanelGroup="", progressSeen=0;
+function duration(seconds){
+  if(!Number.isFinite(seconds)) return "";
+  if(seconds<60) return Math.max(0,Math.ceil(seconds))+" 秒";
+  if(seconds<3600) return Math.ceil(seconds/60)+" 分钟";
+  return (seconds/3600).toFixed(1)+" 小时";
+}
+function rangeText(row){return row?"约 "+duration(row.low)+"–"+duration(row.high):"无法估算"}
+function sampleAdvice(){   // 估不出耗时的原因要说清：旧取样缺计时、换过扫描件，还是取样确实还没做完
+  const h=S.sample_health||{}, cmd=dustCommand()+" sample "+shellArg(S.project||"");
+  if((h.stale||[]).length) return "示意已过期："+h.stale.join("、")+" 的扫描件在取样后换过，①上的分级和计数对不上现在的图。请让 Agent 重新取样："+cmd;
+  if((h.untimed||[]).length) return "这份取样是旧版本生成的，缺本机计时（"+h.untimed.join("、")+"），所以估不出耗时；没有取样在进行。请让 Agent 补测一次（保留同一批的人工分级）："+cmd;
+  return "整批耗时暂时无法估算，等本机完成取样。"}
+function renderPlanning(lv){
+  if(!station()) return;
+  const est=S.estimates||{}, total=est.total||{}, scans=S.scans||{};
+  document.querySelectorAll("#ticks button").forEach(btn=>{
+    let sub=btn.querySelector("small"); if(!sub){sub=document.createElement("small");btn.append(sub)}
+    const lv=btn.dataset.v,row=total[lv];
+    const name=currentSample()?.name||Object.keys(scans)[0], photo=est.images?.[name]?.[lv];
+    sub.textContent=row?(photo?"本图 "+rangeText(photo)+"\n":"")+"整批 "+rangeText(row)+" · "+row.places+" 处":"无法估算";
+  });
+  const info=$("timeEstimate");info.hidden=false;
+  const selected=total[lv], actual=est.calibrated?"已按本项目实际处理校准":"按本机取样估算";
+  info.textContent=selected?"你的审片时间另计。预计 Agent 看 "+selected.places+" 处、约 "+selected.reads+" 次（含重复核对）。"+actual+"，"+est.cores+" 核、可用 "+est.workers+" 个工作进程。看图按每处计划用时计。"+(est.rework_batch_seconds!=null?" 按本项目返工速度，若整批都需再处理约 "+duration(est.rework_batch_seconds)+"。":""):
+    sampleAdvice();
+  const lines=Object.entries(scans).map(([name,row])=>{
+    const m=row.scan;if(!m)return esc(name)+" · 扫描信息尚未读取";
+    const fmt=row.format_override, dpi=m.dpi, unit=dpi?(dpi[0]===dpi[1]?dpi[0]:dpi.map(v=>+v.toFixed(1)).join("×"))+" dpi":"未注明 DPI";
+    const tags=[m.width+"×"+m.height+" px",m.width===m.height?"方形":m.horizontal?"横幅":"竖幅",m.bits+" 位 "+m.color+"（"+m.channels+" 通道）",unit,
+                m.icc?"带 ICC":"无 ICC",m.layers?"有 Photoshop 图层（输出会拼合）":"未检出 Photoshop 图层",+(m.bytes/1e6).toFixed(1)+" MB"];
+    if(m.mm) tags.push("按 DPI 折算 "+m.mm.join("×")+" mm（可能是输出尺寸）");
+    const levels=(est.images||{})[name];
+    return "<strong>"+esc(name)+"</strong> · "+esc(fmt?fmt.name+"（目视："+fmt.reason+"）":m.format.label)+"<br>"+esc(tags.join(" · "))+
+      (levels?"<br>本图 "+lv+" 档预计看 "+levels[lv].places+" 处":"");
+  });
+  $("scanLines").innerHTML=lines.map(line=>"<div>"+line+"</div>").join("");
+}
+function fileText(pic){
+  if(!pic) return "";
+  return pic.cycle+" · "+pic.step+" · "+pic.percent+"%"+(pic.detail?" · "+pic.detail:"")+
+    (pic.eta!=null?" · 本步约余 "+duration(pic.eta):"");
+}
+function renderLive(){
+  const box=$("livePanel"),pg=station()&&S.progress;
+  box.hidden=!pg;if(!pg) return;
+  const group=pg.stage==="delivered"?"完成":pg.active||pg.phase==="audit"?"进行中":"等待";
+  if(group!==lastPanelGroup){
+    if(group==="完成"||group==="进行中"||!lastPanelGroup) box.open=group!=="完成";
+    lastPanelGroup=group;
+  }
+  const actor=k=>AG[k]?AG[k].n.split(" · ")[0]:"待定";
+  const running=pg.active?(pg.executor_alive===false?" · 命令已退出":" · 命令运行中"):"";
+  $("liveSummary").textContent=pg.detail||pg.stage||"";
+  if(pg.active&&pg.phase==="process") $("pRv").textContent="处理中";
+  $("liveActors").textContent="执行者 "+(pg.executor_switched?actor(S.executor)+"（已接手），上一任务 "+actor(pg.executor)+running:actor(pg.active?pg.executor:S.executor||pg.executor||S.agent)+running)+
+    (S.reviewer?"　复核者 "+actor(S.reviewer)+" · "+(pg.reviewer_activity||"等待")+" · "+
+    (pg.reviewer_alive===true?"进程运行中":pg.reviewer_alive===false?"进程已退出":"会话进程未登记"):"");
+  const files=pg.files||{},pic=files[pg.image];
+  const current=pg.active&&pic&&!pic.finished;
+  $("liveCurrent").textContent=current?pg.image+" · "+fileText(pic):"";
+  $("liveMeter").hidden=!current;if(current) $("liveMeter").value=pic.percent;
+  const alert=pg.alert||pg.error;
+  $("liveAlert").textContent=alert?alert+"。请让 Agent 运行 dust.py status 查看。":"";
+  const stamp=t=>new Date(t*1000).toLocaleTimeString("zh-CN",{hour12:false});
+  $("liveTimes").textContent=(pg.phases||[]).map(p=>p.label+" "+stamp(p.start)+" · "+duration(p.seconds??(Date.now()/1000-p.start))).join("　");
+  $("liveEvents").innerHTML=(pg.events||[]).slice(-6).reverse().map(e=>"<li>"+esc(stamp(e.at)+" "+e.text)+"</li>").join("");
+  document.querySelectorAll("[data-progress]").forEach(el=>{
+    const item=files[el.dataset.progress]; el.textContent=item?fileText(item):"尚未开始";
+    if(item){const bar=document.createElement("progress");bar.max=100;bar.value=item.percent;bar.setAttribute("aria-label",el.dataset.progress+" "+item.cycle);el.append(bar)}
+  });
+}
+const filenameLabels={format:"画幅",level:"档位",bits:"成片位深",size:"像素尺寸",reviewer:"复核者"};
+function renderFileNames(){
+  const box=$("fileSettings");box.hidden=!station();if(box.hidden)return;
+  const fields=S.filename_fields||[], names=Object.entries(S.filenames||{});
+  if(!$("fileOptions").children.length) $("fileOptions").innerHTML=Object.entries(filenameLabels).map(([key,label])=>'<label><input type="checkbox" value="'+key+'">'+label+'</label>').join("");
+  $("fileOptions").querySelectorAll("input").forEach(input=>input.checked=fields.includes(input.value));
+  $("fileChoice").textContent=fields.length?fields.map(k=>filenameLabels[k]).join(" · "):"原名＋除尘精修";
+  $("fileNames").innerHTML=names.map(([,filename])=>"<div>"+esc(filename)+"</div>").join("");
+}
+$("fileOptions").onchange=async()=>{
+  busy=true;
+  try{await post("filenames",{fields:[...$("fileOptions").querySelectorAll("input:checked")].map(i=>i.value)})}
+  finally{busy=false;await load()}
+};
+async function pollProgress(){
+  let delay=1100;
+  try{
+    if(document.hidden||!station()) {delay=3500;return}
+    const pg=S.progress||{},active=pg.active||pg.phase==="audit";
+    const response=await fetch("api/progress?since="+progressSeen+"&idle="+(active?0:1),{cache:"no-store"});
+    if(response.ok){
+      const data=await response.json();
+      if(data.stage&&S&&(data.updated||0)>=(S.progress?.updated||0)){
+        progressSeen=data.revision||0; S.progress=data; renderLive();
+      }
+    }
+    if(!active) delay=200;
+  }catch(e){delay=4000}
+  finally{setTimeout(pollProgress,delay)}
+}
+// ---------- state
+function renderInputs(){
+  const box=$("inputFormats");
+  if(!S?.inputs?.length){box.replaceChildren();return}
+  const pick=(label,options,value,locked,change)=>{
+    const field=document.createElement("label"), list=document.createElement("select");
+    field.append(label+" ",list); list.setAttribute("aria-label",label);
+    list.replaceChildren(...options.map(([v,t])=>new Option(t,v)));
+    list.value=value; list.disabled=locked; list.onchange=()=>change(list.value); return field;
+  };
+  const RAWS=["ARW","CR2","CR3","NEF","NRW","RAF","ORF","RW2","DNG","PEF","SRW","RAW","RWL","3FR","IIQ"];
+  const pending=im=>!im.confirmed&&!im.locked&&(im.polarity==="unknown"||im.polarity==="negative");
+  const rows=S.inputs.map(im=>{
+    const row=document.createElement("p"),title=document.createElement("strong"),reason=document.createElement("small");
+    title.textContent=im.name+" · "+im.input_format+(im.pages>1?" · 第 1 页 / 共 "+im.pages+" 页":"");
+    const guess={positive:"正片",negative:"负片",unknown:"无法判断"}[im.detected_polarity]||"";
+    const why=(im.reason||"").replace("，请在①确认","");
+    // 把握度只说明线索强弱。没有用户确认，任何图都不按负片处理。
+    // 实际处理只看 polarity 是不是 negative；开工后（locked）不能再改，只能用原图另建项目。
+    const eff=im.polarity==="negative"?"负片":"正片", other=im.polarity==="negative"?"正片":"负片";
+    const lockNote=im.locked?"已开工，不能再改；如果其实是"+other+"，请用原图另建项目。":"开工前可改。";
+    if(im.confirmed) reason.textContent="已确认"+eff+"，按"+eff+"处理。"+lockNote+"导入时自动判断："+guess+"（把握度"+im.confidence+"）。";
+    else if(pending(im)) reason.textContent="⚠ 待确认："+(im.detected_polarity==="negative"?"自动判断可能是负片（把握度"+im.confidence+"）："+why+"。确认前不按负片处理，也不会开始取样。":(RAWS.includes(im.input_format)?"RAW 需要你确认正负片。":"无法判断正负片：")+why);
+    else if(im.legacy_negative) reason.textContent="⚠ 按负片处理：这是旧版自动判断的负片，从未经你确认。"+lockNote+"自动判断："+guess+"（把握度"+im.confidence+"）："+why+"。";
+    else reason.textContent="按正片处理（未经你确认）。"+lockNote+"自动判断："+guess+"（把握度"+im.confidence+"）："+why+"。";
+    const save=async(k,v)=>{busy=true;try{await post("input",{name:im.name,[k]:v})}finally{busy=false;await load()}};
+    const shown=pending(im)?"unknown":im.polarity==="negative"?"negative":"positive";   // 已开工的 unknown 实际按正片处理
+    row.append(title,"　",pick("正负片",[...(shown==="unknown"?[["unknown","请确认"]]:[]),["negative","这是负片"],["positive","这是正片"]],shown,im.locked,v=>{if(v!=="unknown") save("polarity",v)}));
+    if(["JPG","JPEG","HEIC","HEIF","WEBP"].includes(im.input_format))
+      row.append("　",pick("成片格式",[["tiff","16 位 TIFF（推荐，不再压缩）"],["original","原格式：交付文件整幅会有细微改变，逐像素证明只到再压缩之前"]],im.output_ext===".tiff"?"tiff":"original",im.locked,v=>save("output",v)));
+    row.append(document.createElement("br"),reason);
+    if(im.legacy_negative&&!pending(im)) row.style.cssText="border:2px solid #e0a020;border-radius:8px;padding:6px 8px";
+    if(pending(im)){
+      row.style.cssText="border:2px solid #e0a020;border-radius:8px;padding:6px 8px;background:rgba(224,160,32,.12)";
+      const entry=S.batch.images.find(x=>x.name===im.name);
+      if(entry?.thumb){const photo=document.createElement("img");photo.src=entry.thumb;photo.alt=im.name+" 输入原样";photo.loading="lazy";photo.style.cssText="display:block;max-width:100%;max-height:160px";row.append(photo)}
+    }
+    return row;
+  });
+  const open=S.inputs.filter(im=>!im.locked);
+  if(open.length>1){
+    const all=document.createElement("p"),note=document.createElement("small");
+    const batch=async v=>{busy=true;try{await post("input",{all:true,polarity:v})}finally{busy=false;await load()}};
+    for(const [v,t] of [["negative","全部是负片"],["positive","全部是正片"]]){const b=document.createElement("button");b.type="button";b.textContent=t;b.onclick=()=>batch(v);all.append(b,"　")}
+    note.textContent=S.inputs.some(pending)?"有 "+S.inputs.filter(pending).length+" 张待确认，可以一次确认整批。":"一次改整批的正负片。";
+    all.append(note); rows.unshift(all);
+  }
+  box.replaceChildren(...rows);
+}
+function renderAll(){renderInputs();renderLevel(); if(EMBED) return; renderAgents(); renderHandover(); renderReview(); renderLive(); renderFileNames(); renderPills(); applyUI()}
+function reviewerSettings(){
+  return {reviewer:S.reviewer,executor:S.executor||null,mode:rMode(),auto_low:!!S.auto_low,level:curLevel()};
+}
+function reviewerPromptSaved(){
+  const saved=S.prompt_settings;
+  return !!saved&&Object.entries(reviewerSettings()).every(([key,value])=>saved[key]===value);
+}
+async function load(){
+  if(!API||busy||introOn) return;
+  const request=++stateRequest;
+  let fresh;
+  try{const r=await fetch("api/state",{cache:"no-store"}); fresh=await r.json(); if(!fresh.batch) throw 0}catch(e){fresh=null}
+  const data=fresh?await readSamples(fresh.sample_version):null;
+  if(request!==stateRequest||busy) return;
+  tried=true;
+  if(!fresh&&S) return;
+  if(fresh&&S?.project===fresh.project&&(S?.progress?.updated||0)>(fresh.progress?.updated||0)) fresh.progress=S.progress;
+  S=fresh;
+  setSamples(data,data?S.sample_version:null);
+  if(S&&!savingUI&&!Object.keys(pendingUI).length){UI=Object.assign({},UI0,S.ui||{}); if(UI.motion===true) UI.motion="blink"}   // with a station, its settings file is the only source: browser storage is per port, and ports are reused by other projects
+  if(S&&S.started&&!autoFolded){autoFolded=true; setFold("s1",true); setFold("s2",true)}
+  renderAll(); maybeTour();
+  if(S&&revAg()&&!reviewerPromptSaved()){
+    const settings=reviewerSettings(), text=promptReviewer(revAg());
+    // 保存期间以及服务暂不可用时，执行者收到的同一段话自带复核全文。
+    try{
+      const r=await fetch("api/reviewer_prompt",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({settings,text})});
+      if(r.ok&&(await r.json()).ok&&request===stateRequest){
+        S.prompt_settings=settings;
+        renderAgents(); renderHandover();
+      }
+    }catch(e){/* 下次刷新自动重试；当前复制仍可用。 */}
+  }
+}
+// ---------- first-use guide: shown once per computer (the setting lives with the other page settings), "引导" replays it
+const TOUR=[
+ {sel:"#s1 .card",open:"s1",t:"① 先选强度",d:"拖滑杆，或点下面的档位名。示意画面里红圈是这一档会去掉的，绿圈是任何档都保留的。拿不准就选 2；第一次试用选 1。"},
+ {sel:"#agentCards",open:"s2",t:"② 再点由谁来做",d:"写着“正在等你”的卡片，就是现在和你对话的 Agent，点它就开始处理。点别家的卡片，页面会给你一段交代它的话，复制过去即可。下面还能选一个复核者（只挑错、不改图），以及它的意见怎么用。"},
+ {sel:"#s3",open:"s3",t:"③ 处理完在这里验收",d:"每张图一张卡片。没问题点“✓ 通过”；想细看点“打开对比”：放大到 800%，按 N 逐处看修补，按 M 画框标出问题。看完一定要点右上角“提交给 Agent”，Agent 只认提交过的结论。"},
+ {sel:"#bgBtn",t:"右下角的 ◐",d:"隐藏设置：角色背景、眨眼、浓度。顶部的“引导”按钮可以随时再看一遍这几步。"}];
+let tourI=-1, tourAsked=false;
+function tourShow(i){
+  if(i>=TOUR.length){tourEnd(); return} const st=TOUR[i]; if(st.open) setFold(st.open,false);
+  const el=document.querySelector(st.sel); if(!el){tourShow(i+1); return}
+  tourI=i; $("tour").hidden=false; el.scrollIntoView({block:st.sel==="#bgBtn"?"nearest":"center"});
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    const r=el.getBoundingClientRect(), pad=8, y0=Math.max(6,r.top-pad), x0=Math.max(6,r.left-pad), h=Math.min(innerHeight-12-y0,r.height+2*pad), w=Math.min(innerWidth-12-x0,r.width+2*pad);
+    Object.assign($("tourSpot").style,{top:y0+"px",left:x0+"px",width:w+"px",height:h+"px"});
+    $("tourN").textContent=`第 ${i+1} 步，共 ${TOUR.length} 步`; $("tourT").textContent=st.t; $("tourD").textContent=st.d; $("tourNext").textContent=i===TOUR.length-1?"知道了":"下一步";
+    const c=$("tourCard"), cw=Math.min(360,innerWidth-24), ch=c.offsetHeight||180;
+    let cy=y0+h+12; if(cy+ch>innerHeight-12) cy=y0-ch-12; if(cy<12) cy=Math.max(12,innerHeight-ch-12);
+    Object.assign(c.style,{top:cy+"px",left:Math.min(Math.max(12,x0),innerWidth-cw-12)+"px"}); $("tourNext").focus()}));
+}
+function tourEnd(){$("tour").hidden=true; tourI=-1; if(!UI.tour) setUI({tour:1})}
+function maybeTour(){if(tourAsked||EMBED||UI.tour||(API&&!tried)||(station()&&S.started)) return; tourAsked=true; setTimeout(()=>{if(!introOn) tourShow(0)},700)}
+$("tourNext").onclick=()=>tourShow(tourI+1); $("tourSkip").onclick=tourEnd; $("bTour").onclick=()=>tourShow(0);
+addEventListener("keydown",e=>{if(tourI<0) return; if(e.key==="Escape"){e.preventDefault(); tourEnd()} else if(e.key==="ArrowRight"){e.preventDefault(); tourShow(tourI+1)} else if(e.key==="ArrowLeft"&&tourI>0){e.preventDefault(); tourShow(tourI-1)}},true);
+addEventListener("resize",()=>{if(tourI>=0) tourShow(tourI)});
+if(EMBED){document.body.classList.add("embed"); embedLv=+Q.get("n")||null; $("h1").textContent="这一张的强度"; $("s1sub").textContent="只用于这一张的下一轮返工；整批的默认档位在列表页①里调。";
+  addEventListener("message",e=>{if(e.data&&e.data.setDustLevel){embedLv=+e.data.setDustLevel; renderLevel()}})}
+renderAll(); load(); if(!API) maybeTour(); else setTimeout(pollProgress,500);
+let touchT=0; for(const ev of ["input","change","pointerdown","keydown"]) addEventListener(ev,()=>{touchT=Date.now()},true);
+const typing=()=>{const a=document.activeElement; return !!a&&(a.tagName==="TEXTAREA"||(a.tagName==="INPUT"&&!["range","checkbox","radio","button"].includes(a.type)))};
+// refresh every 4 s, but not while a dialog is open, the user is typing, or they touched a control in the last 3 s (a focused slider or select must not freeze the page)
+if(API) setInterval(()=>{if(!document.hidden&&!$("dlg").open&&!$("sampleDialog").open&&!typing()&&Date.now()-touchT>3000) load()},4000);
+addEventListener("pageshow",load);
+</script>
+</body>
+</html>
