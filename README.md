@@ -255,8 +255,8 @@ docs/             已知问题，以及这一页用到的图
 ## 许可
 
 - 程序和文档：MIT，见 [LICENSE](LICENSE)。
-- 角色图和动画（`assets/agents/` 和 `docs/images/` 里的插画）：版权归作者所有，不在 MIT 范围内。可以随这个技能原样分发，其他用途请先联系作者。详见 [NOTICE.md](NOTICE.md)。
-- 这些角色是作者自己设计的拟人形象，和 Anthropic、OpenAI、Google、DeepSeek、阿里、xAI、MiniMax、月之暗面、智谱等公司没有关系，也不代表它们的立场。
+- 角色图和动画（`assets/agents/`、`docs/images/` 和 `docs/宣传/` 里的人物）：**人物形象来自 B 站 UP 主 ZipZipPipe**，形象版权归原作者，不在 MIT 范围内。可以随这个技能原样分发，其他用途请先联系原作者。详见 [NOTICE.md](NOTICE.md)。
+- 这些角色是各家 AI 的拟人形象，和 Anthropic、OpenAI、Google、DeepSeek、阿里、xAI、MiniMax、月之暗面、智谱等公司没有关系，也不代表它们的立场。
 
 ## 反馈
 

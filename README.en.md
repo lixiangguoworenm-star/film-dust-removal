@@ -121,4 +121,4 @@ For important images, pick two different vendors for the worker and the reviewer
 
 ## Licence
 
-Code and documentation: MIT (see `LICENSE`). Character artwork and animations are copyright of the author and not covered by MIT (see `NOTICE.md`). The characters are fan-made personifications and are not affiliated with or endorsed by any AI vendor.
+Code and documentation: MIT (see `LICENSE`). The character designs come from the Bilibili creator ZipZipPipe; they remain the property of their original creator and are not covered by MIT (see `NOTICE.md`). The characters are fan-made personifications and are not affiliated with or endorsed by any AI vendor.
