@@ -4,7 +4,7 @@
 
 A skill for AI coding agents. Film scans and camera-scanned negatives always carry dust, hairs and scratches. With this skill installed you tell your agent "clean the dust off the scans in this folder", it does the repair work, and you do the final check.
 
-[中文说明](README.md) · [Full manual (Chinese)](使用说明.md) · [Known issues (Chinese)](docs/已知问题.md) · [Download](https://github.com/lixiangguoworenm-star/film-dust-removal/releases/latest)
+[中文说明](README.md) · [Full manual (Chinese)](使用说明.md) · [Known issues (Chinese)](docs/已知问题.md) · [Download](https://github.com/miyamorikyu/film-dust-removal/releases/latest)
 
 > The review page and the manual are in Chinese only. The agent-facing instructions (`SKILL.md`) are in Chinese too; agents read them without trouble.
 
@@ -29,10 +29,10 @@ Input: camera RAW, TIFF, PNG, JPG, WebP, HEIC, BMP; positives or un-inverted neg
 
 ## Install
 
-Download `film-dust-removal.skill` from [Releases](https://github.com/lixiangguoworenm-star/film-dust-removal/releases/latest) (it is a zip archive: Claude's desktop app installs it on double-click; for other agents rename it to `.zip` and unpack), or clone the repository into your agent's skills folder:
+Download `film-dust-removal.skill` from [Releases](https://github.com/miyamorikyu/film-dust-removal/releases/latest) (it is a zip archive: Claude's desktop app installs it on double-click; for other agents rename it to `.zip` and unpack), or clone the repository into your agent's skills folder:
 
 ```bash
-git clone https://github.com/lixiangguoworenm-star/film-dust-removal.git ~/.claude/skills/film-dust-removal
+git clone https://github.com/miyamorikyu/film-dust-removal.git ~/.claude/skills/film-dust-removal
 ```
 
 | Agent | Skills folder |

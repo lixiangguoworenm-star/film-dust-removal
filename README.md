@@ -4,7 +4,7 @@
 
 一个给 AI 助手用的技能（Skill）。底片扫描或翻拍出来，放大一看总有灰尘、毛发、划痕；装上它，对你的 AI 说一句“把这个文件夹里的片子除尘”，它就替你修，你只管最后验收。
 
-[English](README.en.md) · [完整使用说明](使用说明.md) · [已知问题](docs/已知问题.md) · [下载安装包](https://github.com/lixiangguoworenm-star/film-dust-removal/releases/latest)
+[English](README.en.md) · [完整使用说明](使用说明.md) · [已知问题](docs/已知问题.md) · [下载安装包](https://github.com/miyamorikyu/film-dust-removal/releases/latest)
 
 ## 它和“一键除尘”有什么不一样
 
@@ -26,7 +26,7 @@
 
 ## 装上它
 
-**第一种：下载安装包。** 到 [Releases](https://github.com/lixiangguoworenm-star/film-dust-removal/releases/latest) 下载 `film-dust-removal.skill`。
+**第一种：下载安装包。** 到 [Releases](https://github.com/miyamorikyu/film-dust-removal/releases/latest) 下载 `film-dust-removal.skill`。
 
 - 用 Claude 桌面 App：双击这个文件就行。
 - 用别家：这个文件其实是个压缩包。在访达里选中它按回车改名，把结尾的 `.skill` 改成 `.zip`（系统问你时选“使用 .zip”），再双击解压，就得到一个 `film-dust-removal` 文件夹，放到下面表里对应的位置。
@@ -34,7 +34,7 @@
 **第二种（会用 git 的话）。** 直接克隆到技能文件夹里，以后在那个文件夹里运行 `git pull` 就能更新。不会用 git 就用第一种，效果完全一样。
 
 ```bash
-git clone https://github.com/lixiangguoworenm-star/film-dust-removal.git ~/.claude/skills/film-dust-removal
+git clone https://github.com/miyamorikyu/film-dust-removal.git ~/.claude/skills/film-dust-removal
 ```
 
 各家 AI 助手找技能的位置：
@@ -260,4 +260,4 @@ docs/             已知问题，以及这一页用到的图
 
 ## 反馈
 
-用着有问题、有想法，或者在别家 Agent 上跑通了，都欢迎到 [Issues](https://github.com/lixiangguoworenm-star/film-dust-removal/issues) 说一声。
+用着有问题、有想法，或者在别家 Agent 上跑通了，都欢迎到 [Issues](https://github.com/miyamorikyu/film-dust-removal/issues) 说一声。
